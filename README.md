@@ -80,13 +80,24 @@ When started, the agent will:
 
 ### Running the Security Firehose Monitor
 
+Start the local Valkey database using Docker Compose:
+
+```bash
+docker compose up -d
+```
+
 Stream public posts in real-time and detect security vulnerabilities, CVEs, and exploits:
 
 ```bash
 npm run firehose
 ```
 
-Detections are displayed in real-time in the console and recorded to `vulnerabilities.jsonl`.
+Detections are displayed in real-time in the console, recorded to `vulnerabilities.jsonl`, and any identified CVEs are saved in Valkey using each CVE ID (e.g. `CVE-2025-12345`) as the key. You can inspect stored CVEs locally with:
+
+```bash
+docker compose exec valkey valkey-cli KEYS "CVE-*"
+docker compose exec valkey valkey-cli GET "CVE-2025-12345"
+```
 
 ### Type Checking & Formatting
 

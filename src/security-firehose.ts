@@ -1,9 +1,16 @@
-import * as dotenv from 'dotenv';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import * as process from 'process';
-import { generateText } from 'ai';
+import process from 'node:process';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { generateText } from 'ai';
+import * as dotenv from 'dotenv';
+import {
+  DEFAULT_VALKEY_URL,
+  createValkeyClient,
+  extractCveIds,
+  saveCvesToValkey,
+  type VulnerabilityReport,
+} from './cve-store.js';
 
 dotenv.config();
 
@@ -40,17 +47,6 @@ interface JetstreamCommitEvent {
     };
     cid: string;
   };
-}
-
-interface VulnerabilityReport {
-  timestamp: string;
-  authorDid: string;
-  postUrl: string;
-  cve: string | null;
-  severity: 'low' | 'medium' | 'high' | 'critical' | 'unknown';
-  affectedProduct: string | null;
-  summary: string;
-  postText: string;
 }
 
 // AI classification to verify and structure the detection
@@ -116,18 +112,48 @@ async function logVulnerability(report: VulnerabilityReport) {
 }
 
 export function startFirehoseListener() {
+  const valkeyUrl = process.env.VALKEY_URL || DEFAULT_VALKEY_URL;
+  const valkey = createValkeyClient(valkeyUrl);
+
   console.log('='.repeat(70));
   console.log('  🛡️  BLUESKY SECURITY VULNERABILITY FIREHOSE MONITOR');
   console.log(`  📡 Streaming from: ${JETSTREAM_URL}`);
   console.log(`  💾 Detections saved to: ${DETECTIONS_FILE}`);
+  console.log(`  🗄️  CVEs stored in Valkey: ${valkeyUrl}`);
   console.log('='.repeat(70));
+
+  valkey.on('ready', () => {
+    console.log(`[${new Date().toLocaleTimeString()}] Connected to Valkey (${valkeyUrl}).`);
+  });
 
   let ws: WebSocket | null = null;
   let reconnectAttempts = 0;
   let processedPosts = 0;
   let detectedCount = 0;
+  let isShuttingDown = false;
+
+  async function shutdown(signal: string) {
+    if (isShuttingDown) {
+      return;
+    }
+    isShuttingDown = true;
+    console.log(`\n[${new Date().toLocaleTimeString()}] Received ${signal}, shutting down...`);
+    ws?.close();
+    try {
+      await valkey.quit();
+    } catch {
+      valkey.disconnect();
+    }
+    process.exit(0);
+  }
+
+  process.once('SIGINT', () => void shutdown('SIGINT'));
+  process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
   function connect() {
+    if (isShuttingDown) {
+      return;
+    }
     console.log(`[${new Date().toLocaleTimeString()}] Connecting to Bluesky Jetstream...`);
     ws = new WebSocket(JETSTREAM_URL);
 
@@ -165,20 +191,37 @@ export function startFirehoseListener() {
           const analysis = await analyzeVulnerability(postText);
           if (analysis.isVulnerability && analysis.report) {
             detectedCount++;
+            const cveIds = extractCveIds(analysis.report.cve, postText);
             const report: VulnerabilityReport = {
               timestamp: new Date().toISOString(),
               authorDid,
               postUrl,
               postText,
               ...analysis.report,
+              cve: analysis.report.cve ?? cveIds[0] ?? null,
             };
 
             await logVulnerability(report);
 
+            let savedCves: string[] = [];
+            if (cveIds.length > 0) {
+              try {
+                savedCves = await saveCvesToValkey(valkey, report);
+              } catch (valkeyError) {
+                console.error(
+                  `[${new Date().toLocaleTimeString()}] Failed to save CVE(s) (${cveIds.join(', ')}) to Valkey:`,
+                  valkeyError,
+                );
+              }
+            }
+
             console.log('\n' + '-'.repeat(70));
             console.log(`🚨 [VULNERABILITY DETECTED #${detectedCount}] ${report.timestamp}`);
             console.log(`🔗 Post: ${report.postUrl}`);
-            if (report.cve) console.log(`🏷️  CVE: ${report.cve}`);
+            if (cveIds.length > 0) console.log(`🏷️  CVE(s): ${cveIds.join(', ')}`);
+            if (savedCves.length > 0) {
+              console.log(`🗄️  Saved to Valkey: ${savedCves.join(', ')}`);
+            }
             if (report.affectedProduct) console.log(`📦 Product: ${report.affectedProduct}`);
             console.log(`⚠️  Severity: ${report.severity.toUpperCase()}`);
             console.log(`📝 Summary: ${report.summary}`);
@@ -202,6 +245,9 @@ export function startFirehoseListener() {
     };
 
     ws.onclose = () => {
+      if (isShuttingDown) {
+        return;
+      }
       reconnectAttempts++;
       const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
       console.warn(
