@@ -1,9 +1,26 @@
+import { useConnectionState } from 'typeferry/react';
+
 interface HeaderProps {
   title: string;
   subtitle: string;
+  liveEventCount?: number;
 }
 
-export function Header({ title, subtitle }: HeaderProps) {
+export function Header({ title, subtitle, liveEventCount = 0 }: HeaderProps) {
+  const { isOnline, isConnecting, isReconnecting } = useConnectionState();
+
+  const status = isOnline
+    ? 'connected'
+    : isConnecting || isReconnecting
+      ? 'connecting'
+      : 'offline';
+
+  const statusText = isOnline
+    ? 'Valkey & TypeFerry Live'
+    : isConnecting || isReconnecting
+      ? 'Connecting...'
+      : 'Offline';
+
   return (
     <header className="header">
       <div className="header-content">
@@ -11,8 +28,13 @@ export function Header({ title, subtitle }: HeaderProps) {
         <p className="header-subtitle">{subtitle}</p>
       </div>
       <div className="header-status">
-        <span className="status-indicator" data-status="connected" />
-        <span className="status-text">Valkey Connected</span>
+        {liveEventCount > 0 && (
+          <span className="live-pill" title="Real-time updates received">
+            ⚡ {liveEventCount} live update{liveEventCount === 1 ? '' : 's'}
+          </span>
+        )}
+        <span className={`status-indicator ${status}`} data-status={status} />
+        <span className="status-text">{statusText}</span>
       </div>
     </header>
   );

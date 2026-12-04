@@ -202,6 +202,64 @@ body {
   border-radius: 50%;
   background: var(--severity-low-fg);
   box-shadow: 0 0 8px var(--severity-low-fg);
+  transition: background var(--transition-normal), box-shadow var(--transition-normal);
+}
+
+.status-indicator.connected,
+.status-indicator[data-status='connected'] {
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}
+
+.status-indicator.connecting,
+.status-indicator[data-status='connecting'] {
+  background: #f59e0b;
+  box-shadow: 0 0 8px #f59e0b;
+  animation: pulse-indicator 1.5s infinite;
+}
+
+.status-indicator.offline,
+.status-indicator[data-status='offline'] {
+  background: #ef4444;
+  box-shadow: 0 0 8px #ef4444;
+}
+
+@keyframes pulse-indicator {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.85);
+  }
+}
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #10b981;
+  font-size: 0.7rem;
+  font-weight: 600;
+  animation: pulse-indicator 2.5s ease-in-out infinite;
+}
+
+@keyframes flash-highlight {
+  0% {
+    background-color: rgba(16, 185, 129, 0.28);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.cve-row.live-updated {
+  animation: flash-highlight 3s ease-out;
 }
 
 .stats-bar {

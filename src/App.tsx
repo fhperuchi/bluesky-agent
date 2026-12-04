@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useSubscribe } from 'typeferry/react';
 import { CveTable } from './components/CveTable.js';
 import { FilterBar } from './components/FilterBar.js';
 import { StatsBar } from './components/StatsBar.js';
@@ -48,6 +49,8 @@ export function App() {
   const [limit] = useState(50);
   const [sortBy, setSortBy] = useState<SortColumn>('lastSeenAt');
   const [sortDir, setSortDir] = useState<SortDirection>('desc');
+  const [liveEventCount, setLiveEventCount] = useState(0);
+  const [recentlyUpdatedCves, setRecentlyUpdatedCves] = useState<Set<string>>(new Set());
 
   const loadFilters = useCallback(async () => {
     try {
@@ -97,6 +100,94 @@ export function App() {
     loadCves();
   }, [loadCves]);
 
+  // Real-time updates from Valkey via TypeFerry
+  useSubscribe<[StoredCveRecord]>({ event: 'cve:updated' }, (updatedCve) => {
+    if (!updatedCve || !updatedCve.cve) return;
+
+    setLiveEventCount((c) => c + 1);
+
+    // Flash row indicator
+    setRecentlyUpdatedCves((prev) => {
+      const next = new Set(prev);
+      next.add(updatedCve.cve);
+      return next;
+    });
+
+    setTimeout(() => {
+      setRecentlyUpdatedCves((prev) => {
+        const next = new Set(prev);
+        next.delete(updatedCve.cve);
+        return next;
+      });
+    }, 4000);
+
+    setCves((prevCves) => {
+      const existingIdx = prevCves.findIndex((c) => c.cve === updatedCve.cve);
+      if (existingIdx !== -1) {
+        const next = [...prevCves];
+        next[existingIdx] = updatedCve;
+        return next;
+      }
+
+      // Check whether new CVE matches active filters
+      const matchesSeverity =
+        filters.severity.length === 0 || filters.severity.includes(updatedCve.severity);
+      const matchesProduct =
+        filters.product.length === 0 ||
+        (updatedCve.affectedProduct &&
+          filters.product.some((p) =>
+            updatedCve.affectedProduct!.toLowerCase().includes(p.toLowerCase()),
+          ));
+      const searchLower = filters.search.trim().toLowerCase();
+      const matchesSearch =
+        !searchLower ||
+        updatedCve.cve.toLowerCase().includes(searchLower) ||
+        updatedCve.summary.toLowerCase().includes(searchLower) ||
+        (updatedCve.affectedProduct &&
+          updatedCve.affectedProduct.toLowerCase().includes(searchLower)) ||
+        updatedCve.mentions.some((m) => m.postText.toLowerCase().includes(searchLower));
+
+      if (matchesSeverity && matchesProduct && matchesSearch) {
+        setTotal((prev) => prev + 1);
+        if (offset === 0) {
+          return [updatedCve, ...prevCves.slice(0, limit - 1)];
+        }
+      }
+      return prevCves;
+    });
+
+    setTotalAll((prev) => prev + 1);
+    setSeverityCounts((prev) => ({
+      ...prev,
+      [updatedCve.severity]: (prev[updatedCve.severity] ?? 0) + 1,
+    }));
+
+    // Update open modal if watching this CVE
+    setSelectedCve((prev) => (prev?.cve === updatedCve.cve ? updatedCve : prev));
+
+    // Update filter options dynamically
+    if (updatedCve.severity) {
+      setSeverities((prev) =>
+        prev.includes(updatedCve.severity) ? prev : [...prev, updatedCve.severity],
+      );
+    }
+    if (updatedCve.affectedProduct) {
+      setProducts((prev) =>
+        prev.includes(updatedCve.affectedProduct!)
+          ? prev
+          : [...prev, updatedCve.affectedProduct!].sort(),
+      );
+    }
+  });
+
+  useSubscribe<[{ cve: string }]>({ event: 'cve:deleted' }, (deleted) => {
+    if (!deleted?.cve) return;
+    setCves((prev) => prev.filter((c) => c.cve !== deleted.cve));
+    setTotal((prev) => Math.max(0, prev - 1));
+    setTotalAll((prev) => Math.max(0, prev - 1));
+    setSelectedCve((prev) => (prev?.cve === deleted.cve ? null : prev));
+  });
+
   const handleFilterChange = useCallback((newFilters: Filters) => {
     setFilters(newFilters);
     setOffset(0);
@@ -134,6 +225,7 @@ export function App() {
       <Header
         title="CVE Dashboard"
         subtitle={`Monitoring ${totalAll} CVEs from Bluesky firehose`}
+        liveEventCount={liveEventCount}
       />
       <main className="main">
         <StatsBar
@@ -162,6 +254,7 @@ export function App() {
           sortBy={sortBy}
           sortDir={sortDir}
           onSortChange={handleSortChange}
+          recentlyUpdatedCves={recentlyUpdatedCves}
         />
       </main>
       {selectedCve && <CveDetailModal cve={selectedCve} onClose={handleCloseModal} />}

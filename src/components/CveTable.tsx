@@ -13,6 +13,7 @@ interface CveTableProps {
   sortBy: SortColumn;
   sortDir: SortDirection;
   onSortChange: (column: SortColumn) => void;
+  recentlyUpdatedCves?: Set<string>;
 }
 
 const COLUMNS: Array<{ key: SortColumn; label: string; alignRight?: boolean }> = [
@@ -64,6 +65,7 @@ export function CveTable({
   sortBy,
   sortDir,
   onSortChange,
+  recentlyUpdatedCves,
 }: CveTableProps) {
   const totalPages = useMemo(() => Math.ceil(total / limit), [total, limit]);
   const currentPage = useMemo(() => Math.floor(offset / limit) + 1, [offset, limit]);
@@ -165,19 +167,21 @@ export function CveTable({
         <table className="cve-table" role="grid">
           {renderTableHeader()}
           <tbody>
-            {cves.map((cve) => (
-              <tr
-                key={cve.cve}
-                className="cve-row"
-                onClick={() => onRowClick(cve)}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onRowClick(cve);
-                  }
-                }}
-              >
+            {cves.map((cve) => {
+              const isUpdated = Boolean(recentlyUpdatedCves?.has(cve.cve));
+              return (
+                <tr
+                  key={cve.cve}
+                  className={`cve-row${isUpdated ? ' live-updated' : ''}`}
+                  onClick={() => onRowClick(cve)}
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onRowClick(cve);
+                    }
+                  }}
+                >
                 <td className="cve-id-cell">
                   <code className="cve-id">{cve.cve}</code>
                 </td>
@@ -212,7 +216,8 @@ export function CveTable({
                   <span className="mentions-count">{cve.mentions.length}</span>
                 </td>
               </tr>
-            ))}
+            );
+            })}
           </tbody>
         </table>
       </div>
