@@ -1900,10 +1900,10 @@
     {
       "id": "dash-server-node",
       "type": "rectangle",
-      "x": 1348,
-      "y": 92.5,
-      "width": 300,
-      "height": 90,
+      "x": 1294,
+      "y": 63.5,
+      "width": 301,
+      "height": 118.99999999999999,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "#a5d8ff",
@@ -1919,8 +1919,8 @@
         "type": 3
       },
       "seed": 200000002,
-      "version": 328,
-      "versionNonce": 1287451273,
+      "version": 401,
+      "versionNonce": 889618643,
       "isDeleted": false,
       "boundElements": [
         {
@@ -1936,7 +1936,7 @@
           "type": "arrow"
         }
       ],
-      "updated": 1796342619296,
+      "updated": 1796342758859,
       "link": null,
       "locked": false,
       "created": null
@@ -1944,10 +1944,10 @@
     {
       "id": "dash-server-text",
       "type": "text",
-      "x": 1363,
-      "y": 107.5,
-      "width": 270,
-      "height": 60,
+      "x": 1350.4201354980469,
+      "y": 79.25,
+      "width": 188.15972900390625,
+      "height": 87.5,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -1961,11 +1961,11 @@
       "index": "z1a",
       "roundness": null,
       "seed": 200000003,
-      "version": 327,
-      "versionNonce": 527415657,
+      "version": 394,
+      "versionNonce": 1220865651,
       "isDeleted": false,
       "boundElements": [],
-      "updated": 1796342619296,
+      "updated": 1796342758859,
       "link": null,
       "locked": false,
       "text": "Express Server\nGET /api/cves\nGET /api/filters/severities\nGET /api/filters/products\nGET /api/cves/:cveId",
@@ -2066,10 +2066,10 @@
     {
       "id": "arrow-valkey-to-dash",
       "type": "arrow",
-      "x": 1160.3908996582031,
-      "y": 121.20447924884968,
-      "width": 184.87743237882592,
-      "height": 11.953733153441817,
+      "x": 1160.132417214617,
+      "y": 119.5458626728639,
+      "width": 131.3366760466199,
+      "height": 4.6259303788541075,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -2085,11 +2085,11 @@
         "type": 2
       },
       "seed": 200000006,
-      "version": 1204,
-      "versionNonce": 99503687,
+      "version": 1283,
+      "versionNonce": 936509267,
       "isDeleted": false,
       "boundElements": [],
-      "updated": 1796342619454,
+      "updated": 1796342758926,
       "link": null,
       "locked": false,
       "points": [
@@ -2098,8 +2098,8 @@
           0
         ],
         [
-          184.87743237882592,
-          11.953733153441817
+          131.3366760466199,
+          4.6259303788541075
         ]
       ],
       "startBinding": {
@@ -2120,8 +2120,8 @@
     {
       "id": "dash-ui-node",
       "type": "rectangle",
-      "x": 1348,
-      "y": 232.5,
+      "x": 1277,
+      "y": 271.5,
       "width": 300,
       "height": 280,
       "angle": 0,
@@ -2139,8 +2139,8 @@
         "type": 3
       },
       "seed": 200000007,
-      "version": 327,
-      "versionNonce": 193003625,
+      "version": 376,
+      "versionNonce": 60544723,
       "isDeleted": false,
       "boundElements": [
         {
@@ -2152,7 +2152,7 @@
           "type": "arrow"
         }
       ],
-      "updated": 1796342619296,
+      "updated": 1796342761809,
       "link": null,
       "locked": false,
       "created": null
@@ -2160,8 +2160,8 @@
     {
       "id": "dash-ui-text",
       "type": "text",
-      "x": 1363,
-      "y": 242.5,
+      "x": 1292,
+      "y": 281.5,
       "width": 270,
       "height": 250,
       "angle": 0,
@@ -2177,11 +2177,11 @@
       "index": "z4a",
       "roundness": null,
       "seed": 200000008,
-      "version": 327,
-      "versionNonce": 1781992265,
+      "version": 376,
+      "versionNonce": 104825971,
       "isDeleted": false,
       "boundElements": [],
-      "updated": 1796342619296,
+      "updated": 1796342761809,
       "link": null,
       "locked": false,
       "text": "React + Vite Frontend\n\nHeader — Title & Valkey status\nStatsBar — Total/Showing/Critical/High counts\nFilterBar — Search, Severity dropdown, Product dropdown\nCveTable — Paginated table with:\n  • CVE ID\n  • Severity badge\n  • Product\n  • Summary\n  • Last Seen\n  • Mentions count\nCveDetailModal — Click row to open:\n  • Overview (dates, mentions)\n  • Summary\n  • All mentions with links to Bluesky",
@@ -2200,10 +2200,10 @@
     {
       "id": "arrow-dash-to-ui",
       "type": "arrow",
-      "x": 1493,
-      "y": 182.5,
-      "width": 5,
-      "height": 50,
+      "x": 1436.7181992758497,
+      "y": 182.8708621719549,
+      "width": 1.3738727796096555,
+      "height": 87.94664713730606,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -2219,11 +2219,11 @@
         "type": 2
       },
       "seed": 200000009,
-      "version": 1018,
-      "versionNonce": 2028382343,
+      "version": 1150,
+      "versionNonce": 2136768019,
       "isDeleted": false,
       "boundElements": [],
-      "updated": 1796342619454,
+      "updated": 1796342761810,
       "link": null,
       "locked": false,
       "points": [
@@ -2232,8 +2232,8 @@
           0
         ],
         [
-          5,
-          50
+          1.3738727796096555,
+          87.94664713730606
         ]
       ],
       "startBinding": {
