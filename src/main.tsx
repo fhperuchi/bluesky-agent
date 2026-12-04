@@ -10,13 +10,11 @@ if (!container) {
   throw new Error('Root element not found');
 }
 
-const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
 const clientOptions: ClientOptions = {
   backend:
     typeof window !== 'undefined'
       ? {
           httpOrigin: window.location.origin,
-          webSocketOrigin: window.location.origin.replace(/^http/, isHttps ? 'wss' : 'ws'),
         }
       : undefined,
 };
