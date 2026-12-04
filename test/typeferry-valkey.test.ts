@@ -3,10 +3,7 @@ import { Client } from 'typeferry/client';
 import { parseRedisEnvelope } from 'typeferry/server/transports';
 import { NO_CHANNEL, Presentation } from 'typeferry/utils';
 import { Valkey } from 'iovalkey';
-import {
-  createDashboardServer,
-  type DashboardServerInstance,
-} from '../src/dashboard-server.js';
+import { createDashboardServer, type DashboardServerInstance } from '../src/dashboard-server.js';
 import {
   createCveEventEnvelope,
   saveCvesToValkey,
@@ -79,13 +76,16 @@ describe('TypeFerry & Valkey Real-Time Integration', () => {
     await valkey.del(testCveId);
 
     const receivedEvents: StoredCveRecord[] = [];
-    client.channel().on('cve:updated', (data: StoredCveRecord) => {
+    const channel = client.channel();
+    expect(channel).not.toBeNull();
+
+    channel?.on('cve:updated', (data: StoredCveRecord) => {
       if (data?.cve === testCveId) {
         receivedEvents.push(data);
       }
     });
 
-    await client.channel().subscribe('cve:updated');
+    await channel?.subscribe('cve:updated');
 
     const report: VulnerabilityReport = {
       timestamp: new Date().toISOString(),
@@ -108,10 +108,12 @@ describe('TypeFerry & Valkey Real-Time Integration', () => {
     }
 
     expect(receivedEvents.length).toBeGreaterThanOrEqual(1);
-    expect(receivedEvents[0].cve).toBe(testCveId);
-    expect(receivedEvents[0].severity).toBe('high');
-    expect(receivedEvents[0].affectedProduct).toBe('OpenSSL');
-    expect(receivedEvents[0].mentions).toHaveLength(1);
+    const firstEvent = receivedEvents[0];
+    expect(firstEvent).toBeDefined();
+    expect(firstEvent?.cve).toBe(testCveId);
+    expect(firstEvent?.severity).toBe('high');
+    expect(firstEvent?.affectedProduct).toBe('OpenSSL');
+    expect(firstEvent?.mentions).toHaveLength(1);
 
     // Cleanup
     await valkey.del(testCveId);

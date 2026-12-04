@@ -191,9 +191,7 @@ export async function getUniqueSeverities(valkey: Valkey): Promise<Severity[]> {
     if (record.severity) severities.add(record.severity);
   }
   const severityOrder: Severity[] = ['critical', 'high', 'medium', 'low', 'unknown'];
-  return Array.from(severities).sort(
-    (a, b) => severityOrder.indexOf(a) - severityOrder.indexOf(b),
-  );
+  return Array.from(severities).sort((a, b) => severityOrder.indexOf(a) - severityOrder.indexOf(b));
 }
 
 export async function getUniqueProducts(valkey: Valkey): Promise<string[]> {
@@ -416,7 +414,7 @@ export async function createDashboardServer(options?: {
 
 // Start server if executed directly
 if (process.argv[1]?.endsWith('dashboard-server.ts')) {
-  const PORT = process.env.DASHBOARD_PORT ? Number(process.env.DASHBOARD_PORT) : 3001;
+  const PORT = Number(process.env.PORT || process.env.DASHBOARD_PORT || 3001);
   const instance = await createDashboardServer({ port: PORT });
   console.log(`[Dashboard] TypeFerry server running at http://localhost:${PORT}`);
   console.log(`[Dashboard] Real-time WebSocket endpoint at ws://localhost:${PORT}/typeferry-ws`);

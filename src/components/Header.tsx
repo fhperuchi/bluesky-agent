@@ -9,11 +9,7 @@ interface HeaderProps {
 export function Header({ title, subtitle, liveEventCount = 0 }: HeaderProps) {
   const { isOnline, isConnecting, isReconnecting } = useConnectionState();
 
-  const status = isOnline
-    ? 'connected'
-    : isConnecting || isReconnecting
-      ? 'connecting'
-      : 'offline';
+  const status = isOnline ? 'connected' : isConnecting || isReconnecting ? 'connecting' : 'offline';
 
   const statusText = isOnline
     ? 'Valkey & TypeFerry Live'

@@ -182,41 +182,41 @@ export function CveTable({
                     }
                   }}
                 >
-                <td className="cve-id-cell">
-                  <code className="cve-id">{cve.cve}</code>
-                </td>
-                <td className="severity-cell">
-                  <span
-                    className={`severity-badge ${cve.severity}`}
-                    style={{
-                      backgroundColor: `var(--severity-${cve.severity}-bg)`,
-                      color: `var(--severity-${cve.severity}-fg)`,
-                      borderColor: `var(--severity-${cve.severity}-border)`,
-                    }}
-                  >
-                    {SEVERITY_LABELS[cve.severity]}
-                  </span>
-                </td>
-                <td className="product-cell">
-                  {cve.affectedProduct ? (
-                    <span className="product-name">{cve.affectedProduct}</span>
-                  ) : (
-                    <span className="product-unknown">—</span>
-                  )}
-                </td>
-                <td className="summary-cell">
-                  <span className="summary-text" title={cve.summary}>
-                    {truncate(cve.summary, 120)}
-                  </span>
-                </td>
-                <td className="date-cell">
-                  <time dateTime={cve.lastSeenAt}>{formatDate(cve.lastSeenAt)}</time>
-                </td>
-                <td className="mentions-cell">
-                  <span className="mentions-count">{cve.mentions.length}</span>
-                </td>
-              </tr>
-            );
+                  <td className="cve-id-cell">
+                    <code className="cve-id">{cve.cve}</code>
+                  </td>
+                  <td className="severity-cell">
+                    <span
+                      className={`severity-badge ${cve.severity}`}
+                      style={{
+                        backgroundColor: `var(--severity-${cve.severity}-bg)`,
+                        color: `var(--severity-${cve.severity}-fg)`,
+                        borderColor: `var(--severity-${cve.severity}-border)`,
+                      }}
+                    >
+                      {SEVERITY_LABELS[cve.severity]}
+                    </span>
+                  </td>
+                  <td className="product-cell">
+                    {cve.affectedProduct ? (
+                      <span className="product-name">{cve.affectedProduct}</span>
+                    ) : (
+                      <span className="product-unknown">—</span>
+                    )}
+                  </td>
+                  <td className="summary-cell">
+                    <span className="summary-text" title={cve.summary}>
+                      {truncate(cve.summary, 120)}
+                    </span>
+                  </td>
+                  <td className="date-cell">
+                    <time dateTime={cve.lastSeenAt}>{formatDate(cve.lastSeenAt)}</time>
+                  </td>
+                  <td className="mentions-cell">
+                    <span className="mentions-count">{cve.mentions.length}</span>
+                  </td>
+                </tr>
+              );
             })}
           </tbody>
         </table>

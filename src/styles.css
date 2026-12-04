@@ -202,7 +202,9 @@ body {
   border-radius: 50%;
   background: var(--severity-low-fg);
   box-shadow: 0 0 8px var(--severity-low-fg);
-  transition: background var(--transition-normal), box-shadow var(--transition-normal);
+  transition:
+    background var(--transition-normal),
+    box-shadow var(--transition-normal);
 }
 
 .status-indicator.connected,
@@ -225,7 +227,8 @@ body {
 }
 
 @keyframes pulse-indicator {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
     transform: scale(1);
   }
