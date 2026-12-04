@@ -22,12 +22,12 @@ const COLUMNS: Array<{
   alignRight?: boolean;
   width?: string;
 }> = [
-  { key: 'cve', label: 'CVE', width: '140px' },
-  { key: 'severity', label: 'Severity', width: '110px' },
-  { key: 'product', label: 'Product', width: '180px' },
-  { key: 'summary', label: 'Summary' },
-  { key: 'lastSeenAt', label: 'Last Seen', width: '160px' },
-  { key: 'mentions', label: 'Mentions', alignRight: true, width: '90px' },
+  { key: 'cve', label: 'CVE', width: '135px' },
+  { key: 'severity', label: 'Severity', width: '105px' },
+  { key: 'product', label: 'Product', width: '340px' },
+  { key: 'summary', label: 'Summary', width: '320px' },
+  { key: 'lastSeenAt', label: 'Last Seen', width: '155px' },
+  { key: 'mentions', label: 'Mentions', alignRight: true, width: '85px' },
 ];
 
 const SEVERITY_LABELS: Record<Severity, string> = {

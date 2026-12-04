@@ -759,7 +759,7 @@ body {
 }
 
 .product-cell {
-  width: 180px;
+  width: 340px;
   overflow: hidden;
 }
 
@@ -781,6 +781,8 @@ body {
 }
 
 .summary-cell {
+  width: 320px;
+  max-width: 320px;
   overflow: hidden;
 }
 
