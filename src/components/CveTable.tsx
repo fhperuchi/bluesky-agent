@@ -16,13 +16,18 @@ interface CveTableProps {
   recentlyUpdatedCves?: Set<string>;
 }
 
-const COLUMNS: Array<{ key: SortColumn; label: string; alignRight?: boolean }> = [
-  { key: 'cve', label: 'CVE' },
-  { key: 'severity', label: 'Severity' },
-  { key: 'product', label: 'Product' },
+const COLUMNS: Array<{
+  key: SortColumn;
+  label: string;
+  alignRight?: boolean;
+  width?: string;
+}> = [
+  { key: 'cve', label: 'CVE', width: '140px' },
+  { key: 'severity', label: 'Severity', width: '110px' },
+  { key: 'product', label: 'Product', width: '180px' },
   { key: 'summary', label: 'Summary' },
-  { key: 'lastSeenAt', label: 'Last Seen' },
-  { key: 'mentions', label: 'Mentions', alignRight: true },
+  { key: 'lastSeenAt', label: 'Last Seen', width: '160px' },
+  { key: 'mentions', label: 'Mentions', alignRight: true, width: '90px' },
 ];
 
 const SEVERITY_LABELS: Record<Severity, string> = {
@@ -78,7 +83,13 @@ export function CveTable({
           const ariaSort = isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
           const indicator = isActive ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
           return (
-            <th key={col.key} scope="col" className="sortable" aria-sort={ariaSort}>
+            <th
+              key={col.key}
+              scope="col"
+              className="sortable"
+              aria-sort={ariaSort}
+              style={col.width ? { width: col.width } : undefined}
+            >
               <button
                 type="button"
                 className={`sort-btn${isActive ? ' active' : ''}${col.alignRight ? ' align-right' : ''}`}
@@ -199,7 +210,9 @@ export function CveTable({
                   </td>
                   <td className="product-cell">
                     {cve.affectedProduct ? (
-                      <span className="product-name">{cve.affectedProduct}</span>
+                      <span className="product-name" title={cve.affectedProduct}>
+                        {cve.affectedProduct}
+                      </span>
                     ) : (
                       <span className="product-unknown">—</span>
                     )}
