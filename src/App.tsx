@@ -50,7 +50,22 @@ export function App() {
   const [sortBy, setSortBy] = useState<SortColumn>('lastSeenAt');
   const [sortDir, setSortDir] = useState<SortDirection>('desc');
   const [liveEventCount, setLiveEventCount] = useState(0);
+  const [scrapedPostsCount, setScrapedPostsCount] = useState(0);
   const [recentlyUpdatedCves, setRecentlyUpdatedCves] = useState<Set<string>>(new Set());
+
+  const loadStats = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/stats`);
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.blueskyPostsScraped === 'number') {
+          setScrapedPostsCount(data.blueskyPostsScraped);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load stats:', err);
+    }
+  }, []);
 
   const loadFilters = useCallback(async () => {
     try {
@@ -85,6 +100,9 @@ export function App() {
       setTotal(data.total);
       setTotalAll(data.totalAll ?? data.total);
       setSeverityCounts(data.severityCounts ?? EMPTY_SEVERITY_COUNTS);
+      if (typeof data.blueskyPostsScraped === 'number') {
+        setScrapedPostsCount(data.blueskyPostsScraped);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
@@ -94,7 +112,8 @@ export function App() {
 
   useEffect(() => {
     loadFilters();
-  }, [loadFilters]);
+    loadStats();
+  }, [loadFilters, loadStats]);
 
   useEffect(() => {
     loadCves();
@@ -188,6 +207,14 @@ export function App() {
     setSelectedCve((prev) => (prev?.cve === deleted.cve ? null : prev));
   });
 
+  useSubscribe<[{ count?: number } | number]>({ event: 'posts:scraped' }, (data) => {
+    if (data === undefined || data === null) return;
+    const count = typeof data === 'number' ? data : data?.count;
+    if (typeof count === 'number') {
+      setScrapedPostsCount(count);
+    }
+  });
+
   const handleFilterChange = useCallback((newFilters: Filters) => {
     setFilters(newFilters);
     setOffset(0);
@@ -226,6 +253,7 @@ export function App() {
         title="CVE Dashboard"
         subtitle={`Monitoring ${totalAll} CVEs from Bluesky firehose`}
         liveEventCount={liveEventCount}
+        scrapedPostsCount={scrapedPostsCount}
       />
       <main className="main">
         <StatsBar

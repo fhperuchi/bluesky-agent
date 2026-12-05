@@ -31,8 +31,13 @@ export interface CvesResponse {
   total: number;
   totalAll?: number;
   severityCounts?: SeverityCounts;
+  blueskyPostsScraped?: number;
   limit: number;
   offset: number;
+}
+
+export interface DashboardStats {
+  blueskyPostsScraped: number;
 }
 
 export interface Filters {

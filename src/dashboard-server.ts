@@ -5,6 +5,8 @@ import { Valkey } from 'iovalkey';
 import {
   DEFAULT_VALKEY_URL,
   createValkeyClient,
+  BLUESKY_POSTS_SCRAPED_KEY,
+  getScrapedPostsCount,
   type StoredCveRecord,
   type Severity,
 } from './cve-store.js';
@@ -245,6 +247,7 @@ export async function createDashboardServer(options?: {
   server.addEvent('cve:updated', { cluster: true });
   server.addEvent('cve:deleted', { cluster: true });
   server.addEvent('cve:stats', { cluster: true });
+  server.addEvent('posts:scraped', { cluster: true });
 
   // TypeFerry RPC Methods
   server.addMethod('cves.list', async (params: any) => {
@@ -276,6 +279,10 @@ export async function createDashboardServer(options?: {
     return getUniqueProducts(valkey);
   });
 
+  server.addMethod('posts.scraped', async () => {
+    return getScrapedPostsCount(valkey);
+  });
+
   // REST endpoints via TypeFerry Hono app
   const app = server.app;
 
@@ -290,6 +297,16 @@ export async function createDashboardServer(options?: {
     });
   });
 
+  app.get('/api/stats', async (c) => {
+    try {
+      const count = await getScrapedPostsCount(valkey);
+      return c.json({ blueskyPostsScraped: count });
+    } catch (error) {
+      console.error('[Dashboard] Error fetching stats:', error);
+      return c.json({ error: 'Failed to fetch stats' }, 500);
+    }
+  });
+
   app.get('/api/cves', async (c) => {
     try {
       const severity = c.req.query('severity');
@@ -301,6 +318,7 @@ export async function createDashboardServer(options?: {
       const rawOffset = c.req.query('offset');
 
       const records = await getAllCveRecords(valkey);
+      const scrapedCount = await getScrapedPostsCount(valkey);
       const result = queryCves(records, {
         severity,
         product,
@@ -311,7 +329,10 @@ export async function createDashboardServer(options?: {
         offset: rawOffset ? parseInt(rawOffset, 10) : 0,
       });
 
-      return c.json(result);
+      return c.json({
+        ...result,
+        blueskyPostsScraped: scrapedCount,
+      });
     } catch (error) {
       console.error('[Dashboard] Error fetching CVEs:', error);
       return c.json({ error: 'Failed to fetch CVEs' }, 500);
@@ -358,6 +379,7 @@ export async function createDashboardServer(options?: {
 
   // Set up Valkey keyspace notifications as an automated sync fallback
   let keyspaceSubscriber: Valkey | null = null;
+  let keyspacePostsDebounce: NodeJS.Timeout | null = null;
   try {
     await valkey.config('SET', 'notify-keyspace-events', 'KEA');
     keyspaceSubscriber = valkey.duplicate();
@@ -380,6 +402,18 @@ export async function createDashboardServer(options?: {
         } else if (action === 'del') {
           server.emit('cve:deleted', { cve: key });
         }
+      } else if (key === BLUESKY_POSTS_SCRAPED_KEY) {
+        if (!keyspacePostsDebounce) {
+          keyspacePostsDebounce = setTimeout(async () => {
+            keyspacePostsDebounce = null;
+            try {
+              const count = await getScrapedPostsCount(valkey);
+              server.emit('posts:scraped', { count });
+            } catch {
+              // Ignore errors during shutdown
+            }
+          }, 50);
+        }
       }
     });
   } catch (err) {
@@ -389,6 +423,10 @@ export async function createDashboardServer(options?: {
   await server.isReady();
 
   const close = async () => {
+    if (keyspacePostsDebounce) {
+      clearTimeout(keyspacePostsDebounce);
+      keyspacePostsDebounce = null;
+    }
     if (keyspaceSubscriber) {
       try {
         await keyspaceSubscriber.quit();

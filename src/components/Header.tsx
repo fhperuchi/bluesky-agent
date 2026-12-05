@@ -4,9 +4,10 @@ interface HeaderProps {
   title: string;
   subtitle: string;
   liveEventCount?: number;
+  scrapedPostsCount?: number;
 }
 
-export function Header({ title, subtitle, liveEventCount = 0 }: HeaderProps) {
+export function Header({ title, subtitle, liveEventCount = 0, scrapedPostsCount }: HeaderProps) {
   const { isOnline, isConnecting, isReconnecting } = useConnectionState();
 
   const status = isOnline ? 'connected' : isConnecting || isReconnecting ? 'connecting' : 'offline';
@@ -24,6 +25,15 @@ export function Header({ title, subtitle, liveEventCount = 0 }: HeaderProps) {
         <p className="header-subtitle">{subtitle}</p>
       </div>
       <div className="header-status">
+        {scrapedPostsCount !== undefined && (
+          <span
+            className="scraped-pill"
+            title="BlueSky posts scraped"
+            data-testid="scraped-posts-count"
+          >
+            📡 {scrapedPostsCount.toLocaleString()} posts scraped
+          </span>
+        )}
         {liveEventCount > 0 && (
           <span className="live-pill" title="Real-time updates received">
             ⚡ {liveEventCount} live update{liveEventCount === 1 ? '' : 's'}

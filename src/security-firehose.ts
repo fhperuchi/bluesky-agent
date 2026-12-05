@@ -9,6 +9,8 @@ import {
   createValkeyClient,
   extractCveIds,
   saveCvesToValkey,
+  getScrapedPostsCount,
+  incrementScrapedPosts,
   type VulnerabilityReport,
 } from './cve-store.js';
 
@@ -122,8 +124,22 @@ export function startFirehoseListener() {
   console.log(`  🗄️  CVEs stored in Valkey: ${valkeyUrl}`);
   console.log('='.repeat(70));
 
-  valkey.on('ready', () => {
+  valkey.on('ready', async () => {
     console.log(`[${new Date().toLocaleTimeString()}] Connected to Valkey (${valkeyUrl}).`);
+    try {
+      const currentCount = await getScrapedPostsCount(valkey);
+      if (currentCount > 0 && processedPosts === 0) {
+        processedPosts = currentCount;
+        console.log(
+          `[${new Date().toLocaleTimeString()}] Resuming scraped posts count from Valkey: ${currentCount}`,
+        );
+      }
+    } catch (e) {
+      console.warn(
+        `[${new Date().toLocaleTimeString()}] Could not load initial scraped posts count:`,
+        e,
+      );
+    }
   });
 
   let ws: WebSocket | null = null;
@@ -131,6 +147,37 @@ export function startFirehoseListener() {
   let processedPosts = 0;
   let detectedCount = 0;
   let isShuttingDown = false;
+  let pendingPostCount = 0;
+  let flushTimeout: NodeJS.Timeout | null = null;
+
+  async function flushScrapedPosts() {
+    if (pendingPostCount === 0) return;
+    const countToFlush = pendingPostCount;
+    pendingPostCount = 0;
+    if (flushTimeout) {
+      clearTimeout(flushTimeout);
+      flushTimeout = null;
+    }
+    try {
+      await incrementScrapedPosts(valkey, countToFlush);
+    } catch (valkeyError) {
+      console.warn(
+        `[${new Date().toLocaleTimeString()}] Failed to update scraped posts count in Valkey:`,
+        valkeyError,
+      );
+    }
+  }
+
+  function trackScrapedPost() {
+    pendingPostCount++;
+    if (pendingPostCount >= 20) {
+      void flushScrapedPosts();
+    } else if (!flushTimeout) {
+      flushTimeout = setTimeout(() => {
+        void flushScrapedPosts();
+      }, 100);
+    }
+  }
 
   async function shutdown(signal: string) {
     if (isShuttingDown) {
@@ -139,6 +186,7 @@ export function startFirehoseListener() {
     isShuttingDown = true;
     console.log(`\n[${new Date().toLocaleTimeString()}] Received ${signal}, shutting down...`);
     ws?.close();
+    await flushScrapedPosts();
     try {
       await valkey.quit();
     } catch {
@@ -179,6 +227,7 @@ export function startFirehoseListener() {
         }
 
         processedPosts++;
+        trackScrapedPost();
         const postText = data.commit.record.text;
 
         // Stage 1: Fast regex match

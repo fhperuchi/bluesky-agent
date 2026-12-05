@@ -252,6 +252,20 @@ body {
   animation: pulse-indicator 2.5s ease-in-out infinite;
 }
 
+.scraped-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 9999px;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  color: #60a5fa;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 @keyframes flash-highlight {
   0% {
     background-color: rgba(16, 185, 129, 0.28);

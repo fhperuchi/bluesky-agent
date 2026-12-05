@@ -6,6 +6,7 @@ import type {
   SortDirection,
   CvesResponse,
   Filters,
+  DashboardStats,
 } from './types.js';
 
 export type {
@@ -16,6 +17,7 @@ export type {
   SortDirection,
   CvesResponse,
   Filters,
+  DashboardStats,
 };
 
 const API_BASE = '/api';
@@ -79,6 +81,14 @@ export async function fetchCveDetail(cveId: string): Promise<StoredCveRecord> {
   const res = await fetch(`${API_BASE}/cves/${encodeURIComponent(cveId)}`);
   if (!res.ok) {
     throw new Error('Failed to fetch CVE detail');
+  }
+  return res.json();
+}
+
+export async function fetchStats(): Promise<DashboardStats> {
+  const res = await fetch(`${API_BASE}/stats`);
+  if (!res.ok) {
+    throw new Error('Failed to fetch stats');
   }
   return res.json();
 }

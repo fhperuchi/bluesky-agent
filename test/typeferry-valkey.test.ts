@@ -6,7 +6,12 @@ import { Valkey } from 'iovalkey';
 import { createDashboardServer, type DashboardServerInstance } from '../src/dashboard-server.js';
 import {
   createCveEventEnvelope,
+  createScrapedPostsEventEnvelope,
   saveCvesToValkey,
+  getScrapedPostsCount,
+  setScrapedPostsCount,
+  incrementScrapedPosts,
+  BLUESKY_POSTS_SCRAPED_KEY,
   DEFAULT_VALKEY_URL,
   type StoredCveRecord,
   type VulnerabilityReport,
@@ -156,5 +161,85 @@ describe('TypeFerry & Valkey Real-Time Integration', () => {
     expect(getResult?.affectedProduct).toBe('Node.js');
 
     await valkey.del(testCveId);
+  });
+
+  it('createScrapedPostsEventEnvelope generates a valid TypeFerry wire envelope for scraped posts count', () => {
+    const envelope = createScrapedPostsEventEnvelope(12345);
+    expect(typeof envelope).toBe('string');
+
+    const decoded = parseRedisEnvelope(envelope);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.event).toBe('posts:scraped');
+    expect(decoded?.channel).toBe(NO_CHANNEL);
+
+    const message = Presentation.decode(decoded!.message) as {
+      params: { count: number };
+      event: string;
+    };
+    expect(message.event).toBe('posts:scraped');
+    expect(message.params.count).toBe(12345);
+  });
+
+  it('stores and increments scraped BlueSky posts count in Valkey record under key blueskyPostsScraped', async () => {
+    expect(BLUESKY_POSTS_SCRAPED_KEY).toBe('blueskyPostsScraped');
+
+    // Test direct valkey record key
+    await valkey.set(BLUESKY_POSTS_SCRAPED_KEY, '100');
+    const readDirect = await valkey.get('blueskyPostsScraped');
+    expect(readDirect).toBe('100');
+
+    // Test helper get
+    const count = await getScrapedPostsCount(valkey);
+    expect(count).toBe(100);
+
+    // Test increment
+    const incremented = await incrementScrapedPosts(valkey, 5);
+    expect(incremented).toBe(105);
+
+    const verified = await valkey.get('blueskyPostsScraped');
+    expect(verified).toBe('105');
+  });
+
+  it('propagates real-time posts:scraped updates from Valkey to TypeFerry client', async () => {
+    const receivedEvents: Array<{ count: number }> = [];
+    const channel = client.channel();
+    expect(channel).not.toBeNull();
+
+    channel?.on('posts:scraped', (data: { count: number }) => {
+      receivedEvents.push(data);
+    });
+
+    await channel?.subscribe('posts:scraped');
+
+    await setScrapedPostsCount(valkey, 250);
+
+    const start = Date.now();
+    while (receivedEvents.length === 0 && Date.now() - start < 3000) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+
+    expect(receivedEvents.length).toBeGreaterThanOrEqual(1);
+    expect(receivedEvents[receivedEvents.length - 1]?.count).toBe(250);
+  });
+
+  it('serves /api/stats and /api/cves with blueskyPostsScraped count', async () => {
+    await setScrapedPostsCount(valkey, 350, false);
+
+    const statsRes = await fetch(`http://127.0.0.1:${TEST_PORT}/api/stats`);
+    expect(statsRes.ok).toBe(true);
+    const stats = await statsRes.json();
+    expect(stats.blueskyPostsScraped).toBe(350);
+
+    const cvesRes = await fetch(`http://127.0.0.1:${TEST_PORT}/api/cves?limit=5`);
+    expect(cvesRes.ok).toBe(true);
+    const cves = await cvesRes.json();
+    expect(cves.blueskyPostsScraped).toBe(350);
+  });
+
+  it('executes TypeFerry RPC method posts.scraped', async () => {
+    await setScrapedPostsCount(valkey, 420, false);
+
+    const result = await client.call<any, number>('posts.scraped');
+    expect(result).toBe(420);
   });
 });
