@@ -28,10 +28,17 @@ if [ "$READY" -ne 1 ]; then
   echo "[Entrypoint] Warning: Valkey did not respond to PING within timeout."
 fi
 
-# If ENABLE_FIREHOSE is set to "true" or "1", start the firehose listener in background
+# If ENABLE_FIREHOSE is set to "true" or "1", start the firehose listener with background supervisor
 if [ "$ENABLE_FIREHOSE" = "true" ] || [ "$ENABLE_FIREHOSE" = "1" ]; then
-  echo "[Entrypoint] Starting Bluesky security firehose monitor in background..."
-  npm run firehose &
+  echo "[Entrypoint] Starting Bluesky security firehose monitor with supervisor..."
+  (
+    while true; do
+      npm run firehose
+      EXIT_CODE=$?
+      echo "[Supervisor] Firehose process exited with code $EXIT_CODE. Restarting in 5s..."
+      sleep 5
+    done
+  ) &
 fi
 
 # Set default PORT if not provided by host platform

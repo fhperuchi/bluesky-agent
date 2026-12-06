@@ -11,7 +11,10 @@ import {
   getScrapedPostsCount,
   setScrapedPostsCount,
   incrementScrapedPosts,
+  getJetstreamCursor,
+  setJetstreamCursor,
   BLUESKY_POSTS_SCRAPED_KEY,
+  JETSTREAM_CURSOR_KEY,
   DEFAULT_VALKEY_URL,
   type StoredCveRecord,
   type VulnerabilityReport,
@@ -198,6 +201,25 @@ describe('TypeFerry & Valkey Real-Time Integration', () => {
 
     const verified = await valkey.get('blueskyPostsScraped');
     expect(verified).toBe('105');
+  });
+
+  it('stores and retrieves Jetstream cursor microsecond timestamp in Valkey', async () => {
+    expect(JETSTREAM_CURSOR_KEY).toBe('blueskyJetstreamCursor');
+
+    // Clean up key if present
+    await valkey.del(JETSTREAM_CURSOR_KEY);
+    const initialCursor = await getJetstreamCursor(valkey);
+    expect(initialCursor).toBeNull();
+
+    // Store cursor
+    const testCursor = 1733488700000000;
+    await setJetstreamCursor(valkey, testCursor);
+
+    const retrievedCursor = await getJetstreamCursor(valkey);
+    expect(retrievedCursor).toBe(testCursor);
+
+    const raw = await valkey.get(JETSTREAM_CURSOR_KEY);
+    expect(raw).toBe('1733488700000000');
   });
 
   it('propagates real-time posts:scraped updates from Valkey to TypeFerry client', async () => {
