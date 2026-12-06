@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="shackleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#79b8ff" />
+      <stop offset="100%" stop-color="#388bfd" />
+    </linearGradient>
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1f2937" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#58a6ff" />
+      <stop offset="100%" stop-color="#1f6feb" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background contrast tile for dark & light browser chrome -->
+  <rect width="32" height="32" rx="7" fill="#0d1117" />
+
+  <!-- Padlock Shackle -->
+  <path
+    d="M 10 14 V 9.5 A 6 6 0 0 1 22 9.5 V 14"
+    fill="none"
+    stroke="url(#shackleGrad)"
+    stroke-width="2.75"
+    stroke-linecap="round"
+  />
+
+  <!-- Padlock Body -->
+  <rect
+    x="6"
+    y="13"
+    width="20"
+    height="15"
+    rx="3.5"
+    fill="url(#bodyGrad)"
+    stroke="url(#borderGrad)"
+    stroke-width="1.5"
+  />
+
+  <!-- Keyhole -->
+  <circle cx="16" cy="18.5" r="2" fill="#58a6ff" />
+  <polygon points="15.1,19.2 16.9,19.2 17.3,23.5 14.7,23.5" fill="#58a6ff" />
+</svg>
