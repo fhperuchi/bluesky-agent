@@ -4,11 +4,16 @@ import process from 'node:process';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { generateText } from 'ai';
 import * as dotenv from 'dotenv';
+import WebSocket from 'ws';
 import {
   DEFAULT_VALKEY_URL,
   createValkeyClient,
   extractCveIds,
   saveCvesToValkey,
+  getScrapedPostsCount,
+  incrementScrapedPosts,
+  getJetstreamCursor,
+  setJetstreamCursor,
   type VulnerabilityReport,
 } from './cve-store.js';
 
@@ -18,9 +23,42 @@ const google = createGoogleGenerativeAI({
   apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY,
 });
 
-// Jetstream WebSocket endpoint
-const JETSTREAM_URL =
-  'wss://jetstream2.us-east.bsky.network/subscribe?wantedCollections=app.bsky.feed.post';
+// Redundant public Jetstream endpoints for seamless failover
+export const DEFAULT_JETSTREAM_ENDPOINTS: readonly string[] = [
+  'wss://jetstream1.us-east.bsky.network/subscribe',
+  'wss://jetstream2.us-east.bsky.network/subscribe',
+  'wss://jetstream1.us-west.bsky.network/subscribe',
+  'wss://jetstream2.us-west.bsky.network/subscribe',
+];
+
+/**
+ * Resolves the configured Jetstream endpoints, supporting comma-separated lists,
+ * single URL overrides, or falling back to the 4 geographically redundant instances.
+ */
+export function resolveEndpoints(): string[] {
+  if (process.env.JETSTREAM_ENDPOINTS) {
+    const list = process.env.JETSTREAM_ENDPOINTS.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (list.length > 0) return list;
+  }
+  if (process.env.JETSTREAM_URL) {
+    return [process.env.JETSTREAM_URL.trim()];
+  }
+  return [...DEFAULT_JETSTREAM_ENDPOINTS];
+}
+
+/**
+ * Builds a Jetstream subscription URL with collection filters and optional cursor timestamp.
+ */
+export function buildJetstreamUrl(baseUrl: string, cursor?: number | null): string {
+  const url = new URL(baseUrl);
+  url.searchParams.set('wantedCollections', 'app.bsky.feed.post');
+  if (cursor && Number.isFinite(cursor) && cursor > 0) {
+    url.searchParams.set('cursor', cursor.toString());
+  }
+  return url.toString();
+}
 
 // Fast regex pattern for common security vulnerability keywords & CVEs
 const CVE_REGEX = /\bCVE-\d{4}-\d{4,7}\b/i;
@@ -30,7 +68,7 @@ const SECURITY_KEYWORDS_REGEX =
 // Log file for persisted detections
 const DETECTIONS_FILE = path.resolve(process.cwd(), 'vulnerabilities.jsonl');
 
-interface JetstreamCommitEvent {
+export interface JetstreamCommitEvent {
   did: string;
   time_us: number;
   kind: 'commit';
@@ -111,80 +149,272 @@ async function logVulnerability(report: VulnerabilityReport) {
   await fs.appendFile(DETECTIONS_FILE, line, 'utf-8');
 }
 
-export function startFirehoseListener() {
-  const valkeyUrl = process.env.VALKEY_URL || DEFAULT_VALKEY_URL;
-  const valkey = createValkeyClient(valkeyUrl);
+export interface FirehoseOptions {
+  endpoints?: string[];
+  valkeyUrl?: string;
+  valkeyClient?: any;
+  autoConnect?: boolean;
+  heartbeatIntervalMs?: number;
+  baseReconnectDelayMs?: number;
+  maxReconnectDelayMs?: number;
+  userAgent?: string;
+}
+
+export interface FirehoseController {
+  connect: () => void;
+  shutdown: (signal?: string) => Promise<void>;
+  getStatus: () => {
+    connected: boolean;
+    currentEndpoint: string;
+    reconnectAttempts: number;
+    processedPosts: number;
+    detectedCount: number;
+    lastCursor: number | null;
+  };
+}
+
+export function startFirehoseListener(options: FirehoseOptions = {}): FirehoseController {
+  const valkeyUrl = options.valkeyUrl || process.env.VALKEY_URL || DEFAULT_VALKEY_URL;
+  const valkey = options.valkeyClient || createValkeyClient(valkeyUrl);
+  const endpoints =
+    options.endpoints && options.endpoints.length > 0 ? options.endpoints : resolveEndpoints();
+
+  let currentEndpointIndex = 0;
+  let ws: WebSocket | null = null;
+  let isConnected = false;
+  let isAlive = false;
+  let isShuttingDown = false;
+  let reconnectTimer: NodeJS.Timeout | null = null;
+  let heartbeatTimer: NodeJS.Timeout | null = null;
+  let reconnectAttempts = 0;
+  let processedPosts = 0;
+  let detectedCount = 0;
+  let lastCursor: number | null = null;
+  let cursorNeedsFlush = false;
+  let pendingPostCount = 0;
+  let flushTimeout: NodeJS.Timeout | null = null;
+  let cursorFailureCount = 0;
 
   console.log('='.repeat(70));
   console.log('  🛡️  BLUESKY SECURITY VULNERABILITY FIREHOSE MONITOR');
-  console.log(`  📡 Streaming from: ${JETSTREAM_URL}`);
+  console.log(`  📡 Configured Endpoints (${endpoints.length}):`);
+  for (const ep of endpoints) {
+    console.log(`     - ${ep}`);
+  }
   console.log(`  💾 Detections saved to: ${DETECTIONS_FILE}`);
   console.log(`  🗄️  CVEs stored in Valkey: ${valkeyUrl}`);
   console.log('='.repeat(70));
 
-  valkey.on('ready', () => {
+  valkey.on('ready', async () => {
     console.log(`[${new Date().toLocaleTimeString()}] Connected to Valkey (${valkeyUrl}).`);
+    try {
+      const currentCount = await getScrapedPostsCount(valkey);
+      if (currentCount > 0 && processedPosts === 0) {
+        processedPosts = currentCount;
+        console.log(
+          `[${new Date().toLocaleTimeString()}] Resuming scraped posts count from Valkey: ${currentCount}`,
+        );
+      }
+    } catch (e) {
+      console.warn(
+        `[${new Date().toLocaleTimeString()}] Could not load initial scraped posts count:`,
+        e,
+      );
+    }
+
+    try {
+      const savedCursor = await getJetstreamCursor(valkey);
+      if (savedCursor && !lastCursor) {
+        lastCursor = savedCursor;
+        console.log(
+          `[${new Date().toLocaleTimeString()}] Resuming Jetstream from saved cursor: ${savedCursor}`,
+        );
+      }
+    } catch (e) {
+      console.warn(`[${new Date().toLocaleTimeString()}] Could not load saved cursor:`, e);
+    }
   });
 
-  let ws: WebSocket | null = null;
-  let reconnectAttempts = 0;
-  let processedPosts = 0;
-  let detectedCount = 0;
-  let isShuttingDown = false;
-
-  async function shutdown(signal: string) {
-    if (isShuttingDown) {
-      return;
+  async function flushScrapedPosts() {
+    if (pendingPostCount === 0 && !cursorNeedsFlush) return;
+    const countToFlush = pendingPostCount;
+    pendingPostCount = 0;
+    cursorNeedsFlush = false;
+    if (flushTimeout) {
+      clearTimeout(flushTimeout);
+      flushTimeout = null;
     }
-    isShuttingDown = true;
-    console.log(`\n[${new Date().toLocaleTimeString()}] Received ${signal}, shutting down...`);
-    ws?.close();
     try {
-      await valkey.quit();
-    } catch {
-      valkey.disconnect();
+      if (countToFlush > 0) {
+        await incrementScrapedPosts(valkey, countToFlush);
+      }
+      if (lastCursor) {
+        await setJetstreamCursor(valkey, lastCursor);
+      }
+    } catch (valkeyError) {
+      console.warn(
+        `[${new Date().toLocaleTimeString()}] Failed to update scraped posts/cursor in Valkey:`,
+        valkeyError,
+      );
     }
-    process.exit(0);
   }
 
-  process.once('SIGINT', () => void shutdown('SIGINT'));
-  process.once('SIGTERM', () => void shutdown('SIGTERM'));
+  function trackScrapedPost() {
+    pendingPostCount++;
+    if (pendingPostCount >= 20) {
+      void flushScrapedPosts();
+    } else if (!flushTimeout) {
+      flushTimeout = setTimeout(() => {
+        void flushScrapedPosts();
+      }, 100);
+    }
+  }
+
+  function cleanupCurrentSocket() {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    if (ws) {
+      ws.removeAllListeners();
+      try {
+        ws.terminate();
+      } catch {
+        // Ignore termination errors on dead socket
+      }
+      ws = null;
+    }
+  }
+
+  function scheduleReconnect(reason: string) {
+    if (isShuttingDown) return;
+    if (reconnectTimer) return; // Reconnect sequence already pending
+
+    cleanupCurrentSocket();
+    isConnected = false;
+    reconnectAttempts++;
+
+    // Failover: rotate to next available endpoint in pool
+    currentEndpointIndex = (currentEndpointIndex + 1) % endpoints.length;
+    const nextEndpoint = endpoints[currentEndpointIndex];
+
+    // If repeated failures occur with a cursor, Jetstream's lookback window may be expired (>36h)
+    if (lastCursor && reconnectAttempts >= 4) {
+      cursorFailureCount++;
+      if (cursorFailureCount >= 2) {
+        console.warn(
+          `[${new Date().toLocaleTimeString()}] Notice: Repeated failures with cursor ${lastCursor}. Resetting cursor to resume from live head...`,
+        );
+        lastCursor = null;
+        cursorFailureCount = 0;
+      }
+    }
+
+    const baseDelay = options.baseReconnectDelayMs ?? 1000;
+    const maxDelay = options.maxReconnectDelayMs ?? 30000;
+    const expDelay = Math.min(baseDelay * Math.pow(1.5, reconnectAttempts), maxDelay);
+    const jitter = Math.floor(Math.random() * 1000);
+    const delay = Math.round(expDelay + jitter);
+
+    console.warn(
+      `[${new Date().toLocaleTimeString()}] ${reason}. Reconnecting to ${nextEndpoint} in ${(delay / 1000).toFixed(1)}s (attempt ${reconnectAttempts})...`,
+    );
+
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      connect();
+    }, delay);
+  }
 
   function connect() {
-    if (isShuttingDown) {
+    if (isShuttingDown) return;
+    cleanupCurrentSocket();
+
+    const fallbackEndpoint =
+      DEFAULT_JETSTREAM_ENDPOINTS[0] ?? 'wss://jetstream1.us-east.bsky.network/subscribe';
+    const baseEndpoint = endpoints[currentEndpointIndex] ?? fallbackEndpoint;
+    const targetUrl = buildJetstreamUrl(baseEndpoint, lastCursor);
+
+    console.log(
+      `[${new Date().toLocaleTimeString()}] Connecting to Bluesky Jetstream (${baseEndpoint})${lastCursor ? ` [cursor: ${lastCursor}]` : ''}...`,
+    );
+
+    try {
+      ws = new WebSocket(targetUrl, {
+        headers: {
+          'User-Agent':
+            options.userAgent ||
+            'Mozilla/5.0 (compatible; BlueskySecurityAgent/1.0; +https://github.com/techstertech/bluesky-agent)',
+        },
+        handshakeTimeout: 10000,
+      });
+    } catch (err) {
+      scheduleReconnect(
+        'Failed to initialize WebSocket: ' + (err instanceof Error ? err.message : String(err)),
+      );
       return;
     }
-    console.log(`[${new Date().toLocaleTimeString()}] Connecting to Bluesky Jetstream...`);
-    ws = new WebSocket(JETSTREAM_URL);
 
-    ws.onopen = () => {
-      console.log(
-        `[${new Date().toLocaleTimeString()}] Connected to firehose! Listening for security posts...`,
-      );
+    ws.on('open', () => {
+      isConnected = true;
       reconnectAttempts = 0;
-    };
+      cursorFailureCount = 0;
+      isAlive = true;
+      console.log(
+        `[${new Date().toLocaleTimeString()}] Connected to firehose (${baseEndpoint})! Listening for security posts...`,
+      );
 
-    ws.onmessage = async (event: MessageEvent) => {
+      // Heartbeat watchdog: detect silent connection drop / stall
+      const heartbeatInterval = options.heartbeatIntervalMs ?? 25000;
+      heartbeatTimer = setInterval(() => {
+        if (!isAlive) {
+          console.warn(
+            `[${new Date().toLocaleTimeString()}] Firehose connection stalled (heartbeat missed). Reconnecting...`,
+          );
+          scheduleReconnect('Connection stalled (heartbeat timeout)');
+          return;
+        }
+        isAlive = false;
+        try {
+          ws?.ping();
+        } catch {
+          scheduleReconnect('WebSocket ping failed');
+        }
+      }, heartbeatInterval);
+    });
+
+    ws.on('pong', () => {
+      isAlive = true;
+    });
+
+    ws.on('message', async (data: WebSocket.RawData) => {
+      isAlive = true;
       try {
-        const raw = typeof event.data === 'string' ? event.data : event.data.toString();
-        const data: JetstreamCommitEvent = JSON.parse(raw);
+        const raw = typeof data === 'string' ? data : data.toString('utf-8');
+        const commitEvent: JetstreamCommitEvent = JSON.parse(raw);
+
+        if (typeof commitEvent.time_us === 'number') {
+          lastCursor = commitEvent.time_us;
+          cursorNeedsFlush = true;
+        }
 
         if (
-          data.kind !== 'commit' ||
-          data.commit?.operation !== 'create' ||
-          data.commit?.collection !== 'app.bsky.feed.post' ||
-          !data.commit.record?.text
+          commitEvent.kind !== 'commit' ||
+          commitEvent.commit?.operation !== 'create' ||
+          commitEvent.commit?.collection !== 'app.bsky.feed.post' ||
+          !commitEvent.commit.record?.text
         ) {
           return;
         }
 
         processedPosts++;
-        const postText = data.commit.record.text;
+        trackScrapedPost();
+        const postText = commitEvent.commit.record.text;
 
         // Stage 1: Fast regex match
         if (SECURITY_KEYWORDS_REGEX.test(postText)) {
-          const authorDid = data.did;
-          const rkey = data.commit.rkey;
+          const authorDid = commitEvent.did;
+          const rkey = commitEvent.commit.rkey;
           const postUrl = `https://bsky.app/profile/${authorDid}/post/${rkey}`;
 
           // Stage 2: AI verification
@@ -235,29 +465,78 @@ export function startFirehoseListener() {
             `[${new Date().toLocaleTimeString()}] Processed ${processedPosts} posts (Security alerts: ${detectedCount})`,
           );
         }
-      } catch (err) {
+      } catch {
         // Silently skip malformed messages
       }
-    };
+    });
 
-    ws.onerror = (err) => {
-      console.error(`[${new Date().toLocaleTimeString()}] Firehose WebSocket error:`, err);
-    };
-
-    ws.onclose = () => {
-      if (isShuttingDown) {
-        return;
-      }
-      reconnectAttempts++;
-      const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
-      console.warn(
-        `[${new Date().toLocaleTimeString()}] Firehose disconnected. Reconnecting in ${delay / 1000}s...`,
+    ws.on('error', (err: Error) => {
+      console.error(
+        `[${new Date().toLocaleTimeString()}] Firehose WebSocket error on ${baseEndpoint}:`,
+        err?.message || err,
       );
-      setTimeout(connect, delay);
-    };
+      scheduleReconnect(`WebSocket error: ${err?.message || err}`);
+    });
+
+    ws.on('close', (code: number, reasonBuffer: Buffer) => {
+      const reason = reasonBuffer ? reasonBuffer.toString('utf-8') : '';
+      scheduleReconnect(
+        `Firehose disconnected (code: ${code}${reason ? `, reason: ${reason}` : ''})`,
+      );
+    });
   }
 
-  connect();
+  async function shutdown(signal: string = 'MANUAL') {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`\n[${new Date().toLocaleTimeString()}] Received ${signal}, shutting down...`);
+
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    cleanupCurrentSocket();
+    await flushScrapedPosts();
+    try {
+      await valkey.quit();
+    } catch {
+      valkey.disconnect();
+    }
+  }
+
+  process.once('SIGINT', () => void shutdown('SIGINT').then(() => process.exit(0)));
+  process.once('SIGTERM', () => void shutdown('SIGTERM').then(() => process.exit(0)));
+
+  // Prevent unhandled promise rejections or exceptions from terminating the process silently
+  process.on('unhandledRejection', (reason) => {
+    console.warn(
+      `[${new Date().toLocaleTimeString()}] [Warning] Unhandled promise rejection:`,
+      reason,
+    );
+  });
+  process.on('uncaughtException', (err) => {
+    console.error(`[${new Date().toLocaleTimeString()}] [Error] Uncaught exception:`, err);
+  });
+
+  if (options.autoConnect !== false) {
+    connect();
+  }
+
+  return {
+    connect,
+    shutdown,
+    getStatus: () => ({
+      connected: isConnected,
+      currentEndpoint:
+        endpoints[currentEndpointIndex] ??
+        DEFAULT_JETSTREAM_ENDPOINTS[0] ??
+        'wss://jetstream1.us-east.bsky.network/subscribe',
+      reconnectAttempts,
+      processedPosts,
+      detectedCount,
+      lastCursor,
+    }),
+  };
 }
 
 // If executed directly

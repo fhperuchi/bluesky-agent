@@ -13,15 +13,21 @@ interface CveTableProps {
   sortBy: SortColumn;
   sortDir: SortDirection;
   onSortChange: (column: SortColumn) => void;
+  recentlyUpdatedCves?: Set<string>;
 }
 
-const COLUMNS: Array<{ key: SortColumn; label: string; alignRight?: boolean }> = [
-  { key: 'cve', label: 'CVE' },
-  { key: 'severity', label: 'Severity' },
-  { key: 'product', label: 'Product' },
-  { key: 'summary', label: 'Summary' },
-  { key: 'lastSeenAt', label: 'Last Seen' },
-  { key: 'mentions', label: 'Mentions', alignRight: true },
+const COLUMNS: Array<{
+  key: SortColumn;
+  label: string;
+  alignRight?: boolean;
+  width?: string;
+}> = [
+  { key: 'cve', label: 'CVE', width: '135px' },
+  { key: 'severity', label: 'Severity', width: '105px' },
+  { key: 'product', label: 'Product', width: '340px' },
+  { key: 'summary', label: 'Summary', width: '320px' },
+  { key: 'lastSeenAt', label: 'Last Seen', width: '155px' },
+  { key: 'mentions', label: 'Mentions', alignRight: true, width: '85px' },
 ];
 
 const SEVERITY_LABELS: Record<Severity, string> = {
@@ -64,6 +70,7 @@ export function CveTable({
   sortBy,
   sortDir,
   onSortChange,
+  recentlyUpdatedCves,
 }: CveTableProps) {
   const totalPages = useMemo(() => Math.ceil(total / limit), [total, limit]);
   const currentPage = useMemo(() => Math.floor(offset / limit) + 1, [offset, limit]);
@@ -76,7 +83,13 @@ export function CveTable({
           const ariaSort = isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
           const indicator = isActive ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
           return (
-            <th key={col.key} scope="col" className="sortable" aria-sort={ariaSort}>
+            <th
+              key={col.key}
+              scope="col"
+              className="sortable"
+              aria-sort={ariaSort}
+              style={col.width ? { width: col.width } : undefined}
+            >
               <button
                 type="button"
                 className={`sort-btn${isActive ? ' active' : ''}${col.alignRight ? ' align-right' : ''}`}
@@ -165,54 +178,59 @@ export function CveTable({
         <table className="cve-table" role="grid">
           {renderTableHeader()}
           <tbody>
-            {cves.map((cve) => (
-              <tr
-                key={cve.cve}
-                className="cve-row"
-                onClick={() => onRowClick(cve)}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onRowClick(cve);
-                  }
-                }}
-              >
-                <td className="cve-id-cell">
-                  <code className="cve-id">{cve.cve}</code>
-                </td>
-                <td className="severity-cell">
-                  <span
-                    className={`severity-badge ${cve.severity}`}
-                    style={{
-                      backgroundColor: `var(--severity-${cve.severity}-bg)`,
-                      color: `var(--severity-${cve.severity}-fg)`,
-                      borderColor: `var(--severity-${cve.severity}-border)`,
-                    }}
-                  >
-                    {SEVERITY_LABELS[cve.severity]}
-                  </span>
-                </td>
-                <td className="product-cell">
-                  {cve.affectedProduct ? (
-                    <span className="product-name">{cve.affectedProduct}</span>
-                  ) : (
-                    <span className="product-unknown">—</span>
-                  )}
-                </td>
-                <td className="summary-cell">
-                  <span className="summary-text" title={cve.summary}>
-                    {truncate(cve.summary, 120)}
-                  </span>
-                </td>
-                <td className="date-cell">
-                  <time dateTime={cve.lastSeenAt}>{formatDate(cve.lastSeenAt)}</time>
-                </td>
-                <td className="mentions-cell">
-                  <span className="mentions-count">{cve.mentions.length}</span>
-                </td>
-              </tr>
-            ))}
+            {cves.map((cve) => {
+              const isUpdated = Boolean(recentlyUpdatedCves?.has(cve.cve));
+              return (
+                <tr
+                  key={cve.cve}
+                  className={`cve-row${isUpdated ? ' live-updated' : ''}`}
+                  onClick={() => onRowClick(cve)}
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onRowClick(cve);
+                    }
+                  }}
+                >
+                  <td className="cve-id-cell">
+                    <code className="cve-id">{cve.cve}</code>
+                  </td>
+                  <td className="severity-cell">
+                    <span
+                      className={`severity-badge ${cve.severity}`}
+                      style={{
+                        backgroundColor: `var(--severity-${cve.severity}-bg)`,
+                        color: `var(--severity-${cve.severity}-fg)`,
+                        borderColor: `var(--severity-${cve.severity}-border)`,
+                      }}
+                    >
+                      {SEVERITY_LABELS[cve.severity]}
+                    </span>
+                  </td>
+                  <td className="product-cell">
+                    {cve.affectedProduct ? (
+                      <span className="product-name" title={cve.affectedProduct}>
+                        {cve.affectedProduct}
+                      </span>
+                    ) : (
+                      <span className="product-unknown">—</span>
+                    )}
+                  </td>
+                  <td className="summary-cell">
+                    <span className="summary-text" title={cve.summary}>
+                      {truncate(cve.summary, 120)}
+                    </span>
+                  </td>
+                  <td className="date-cell">
+                    <time dateTime={cve.lastSeenAt}>{formatDate(cve.lastSeenAt)}</time>
+                  </td>
+                  <td className="mentions-cell">
+                    <span className="mentions-count">{cve.mentions.length}</span>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
