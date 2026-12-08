@@ -89,7 +89,7 @@
     "tinyglobby": "^0.2.17",
     "ts-morph": "^27.0.2",
     "tslib": "^2.9.1",
-    "typeferry": "https://github.com/techstertech/typeferry/releases/download/v0.18.2/typeferry-0.18.2.tgz",
+    "typeferry": "https://github.com/techstertech/typeferry/releases/download/v0.26.0/typeferry-0.26.0.tgz",
     "uint8arrays": "^5.1.1",
     "undici_v6": "^6.29.1",
     "undici_v7": "^7.30.2",
