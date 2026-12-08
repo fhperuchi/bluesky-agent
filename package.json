@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "tsx src/index.ts",
+    "mentions": "tsx src/mentions.ts",
     "firehose": "tsx src/security-firehose.ts",
     "dashboard": "tsx src/dashboard-server.ts",
     "dashboard:dev": "concurrently \"tsx watch src/dashboard-server.ts\" \"vite\"",

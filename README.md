@@ -64,10 +64,10 @@ The agent handles authenticated sessions, creates posts using typed AT Protocol 
 Start the agent directly:
 
 ```bash
-npm start
+npm run mentions
 ```
 
-_(Equivalent to running `npx tsx src/index.ts`)_
+_(Equivalent to running `npx tsx src/mentions.ts`)_
 
 When started, the agent will:
 
@@ -121,7 +121,7 @@ npm run check
 ```text
 bluesky-agent/
 ├── src/
-│   ├── index.ts           # Main bot logic (login, makePost, labelAsBot, cronJob)
+│   ├── mentions.ts        # Main bot logic (login, makePost, labelAsBot, cronJob)
 │   └── lexicons/          # Generated AT Protocol TypeScript definitions
 ├── lexicons/              # AT Protocol lexicon JSON schemas
 ├── .env.example           # Example environment template
@@ -134,8 +134,8 @@ bluesky-agent/
 
 ## Customization
 
-- **Post Content**: Edit `makePost()` in `src/index.ts` to customize text, facets, links, or media embeds.
-- **Cron Schedule**: Modify `scheduleExpression` in `cronJob()` (`src/index.ts`) using standard cron syntax (e.g., `'0 */3 * * *'` for every 3 hours).
+- **Post Content**: Edit `makePost()` in `src/mentions.ts` to customize text, facets, links, or media embeds.
+- **Cron Schedule**: Modify `scheduleExpression` in `cronJob()` (`src/mentions.ts`) using standard cron syntax (e.g., `'0 */3 * * *'` for every 3 hours).
 
 ---
 
