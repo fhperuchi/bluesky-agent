@@ -3,8 +3,9 @@
  */
 
 import { l } from '@atproto/lex';
-import * as RepoStrongRef from '../../../com/atproto/repo/strongRef.defs.js';
+
 import * as LabelDefs from '../../../com/atproto/label/defs.defs.js';
+import * as RepoStrongRef from '../../../com/atproto/repo/strongRef.defs.js';
 
 const $nsid = 'app.bsky.actor.profile';
 

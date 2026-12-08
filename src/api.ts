@@ -1,23 +1,23 @@
 import type {
-  StoredCveRecord,
+  CvesResponse,
+  DashboardStats,
+  Filters,
   Severity,
   SeverityCounts,
   SortColumn,
   SortDirection,
-  CvesResponse,
-  Filters,
-  DashboardStats,
+  StoredCveRecord,
 } from './types.js';
 
 export type {
-  StoredCveRecord,
+  CvesResponse,
+  DashboardStats,
+  Filters,
   Severity,
   SeverityCounts,
   SortColumn,
   SortDirection,
-  CvesResponse,
-  Filters,
-  DashboardStats,
+  StoredCveRecord,
 };
 
 const API_BASE = '/api';

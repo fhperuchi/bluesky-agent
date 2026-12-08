@@ -3,6 +3,7 @@
  */
 
 import { l } from '@atproto/lex';
+
 import * as EmbedDefs from './defs.defs.js';
 
 const $nsid = 'app.bsky.embed.images';

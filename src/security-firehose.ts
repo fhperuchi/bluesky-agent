@@ -1,18 +1,20 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import process from 'node:process';
+
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { generateText } from 'ai';
 import * as dotenv from 'dotenv';
 import WebSocket from 'ws';
+
 import {
-  DEFAULT_VALKEY_URL,
   createValkeyClient,
+  DEFAULT_VALKEY_URL,
   extractCveIds,
-  saveCvesToValkey,
+  getJetstreamCursor,
   getScrapedPostsCount,
   incrementScrapedPosts,
-  getJetstreamCursor,
+  saveCvesToValkey,
   setJetstreamCursor,
   type VulnerabilityReport,
 } from './cve-store.js';

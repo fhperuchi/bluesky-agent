@@ -1,13 +1,14 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { WebSocketServer, WebSocket } from 'ws';
-import {
-  DEFAULT_JETSTREAM_ENDPOINTS,
-  resolveEndpoints,
-  buildJetstreamUrl,
-  startFirehoseListener,
-  type FirehoseController,
-} from '../src/security-firehose.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type WebSocket, WebSocketServer } from 'ws';
+
 import { DEFAULT_VALKEY_URL } from '../src/cve-store.js';
+import {
+  buildJetstreamUrl,
+  DEFAULT_JETSTREAM_ENDPOINTS,
+  type FirehoseController,
+  resolveEndpoints,
+  startFirehoseListener,
+} from '../src/security-firehose.js';
 
 describe('Security Firehose Resiliency & Failover', () => {
   const originalEnv = { ...process.env };

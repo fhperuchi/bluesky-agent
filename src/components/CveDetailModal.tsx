@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { StoredCveRecord, Severity } from '../types.js';
+
+import type { Severity, StoredCveRecord } from '../types.js';
 import { SEVERITY_ORDER } from '../types.js';
 
 interface CveDetailModalProps {

@@ -1,4 +1,5 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+
 import type { Filters, Severity } from '../types.js';
 
 interface FilterBarProps {

@@ -1,9 +1,11 @@
+import './styles.css';
+
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { ClientProvider } from 'typeferry/react';
 import type { ClientOptions } from 'typeferry/client';
+import { ClientProvider } from 'typeferry/react';
+
 import { App } from './App.js';
-import './styles.css';
 
 const container = document.getElementById('root');
 if (!container) {

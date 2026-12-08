@@ -3,8 +3,9 @@
  */
 
 import { l } from '@atproto/lex';
-import * as ActorDefs from '../actor/defs.defs.js';
+
 import * as LabelDefs from '../../../com/atproto/label/defs.defs.js';
+import * as ActorDefs from '../actor/defs.defs.js';
 import * as GraphDefs from '../graph/defs.defs.js';
 
 const $nsid = 'app.bsky.notification.listNotifications';

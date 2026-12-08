@@ -1,11 +1,12 @@
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { Client, toDatetimeString } from '@atproto/lex';
 import { PasswordSession } from '@atproto/lex-password-session';
-import * as dotenv from 'dotenv';
-import { CronJob } from 'cron';
-import * as process from 'process';
-import * as app from './lexicons/app.js';
 import { generateText } from 'ai';
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { CronJob } from 'cron';
+import * as dotenv from 'dotenv';
+import * as process from 'process';
+
+import * as app from './lexicons/app.js';
 
 dotenv.config();
 

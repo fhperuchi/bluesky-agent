@@ -1,22 +1,23 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSubscribe } from 'typeferry/react';
-import { CveTable } from './components/CveTable.js';
-import { FilterBar } from './components/FilterBar.js';
-import { StatsBar } from './components/StatsBar.js';
-import { Header } from './components/Header.js';
-import { CveDetailModal } from './components/CveDetailModal.js';
+
 import {
-  fetchCves,
-  fetchSeverities,
-  fetchProducts,
   type CvesResponse,
+  fetchCves,
+  fetchProducts,
+  fetchSeverities,
   type Filters,
-  type StoredCveRecord,
   type Severity,
   type SeverityCounts,
   type SortColumn,
   type SortDirection,
+  type StoredCveRecord,
 } from './api.js';
+import { CveDetailModal } from './components/CveDetailModal.js';
+import { CveTable } from './components/CveTable.js';
+import { FilterBar } from './components/FilterBar.js';
+import { Header } from './components/Header.js';
+import { StatsBar } from './components/StatsBar.js';
 
 const API_BASE = '/api';
 

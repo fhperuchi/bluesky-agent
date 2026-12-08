@@ -1,24 +1,25 @@
-import { describe, it, expect, beforeAll, afterAll } from 'typeferry/test';
+import { Valkey } from 'iovalkey';
 import { Client } from 'typeferry/client';
 import { parseRedisEnvelope } from 'typeferry/server/transports';
+import { afterAll, beforeAll, describe, expect, it } from 'typeferry/test';
 import { NO_CHANNEL, Presentation } from 'typeferry/utils';
-import { Valkey } from 'iovalkey';
-import { createDashboardServer, type DashboardServerInstance } from '../src/dashboard-server.js';
+
 import {
+  BLUESKY_POSTS_SCRAPED_KEY,
   createCveEventEnvelope,
   createScrapedPostsEventEnvelope,
-  saveCvesToValkey,
-  getScrapedPostsCount,
-  setScrapedPostsCount,
-  incrementScrapedPosts,
-  getJetstreamCursor,
-  setJetstreamCursor,
-  BLUESKY_POSTS_SCRAPED_KEY,
-  JETSTREAM_CURSOR_KEY,
   DEFAULT_VALKEY_URL,
+  getJetstreamCursor,
+  getScrapedPostsCount,
+  incrementScrapedPosts,
+  JETSTREAM_CURSOR_KEY,
+  saveCvesToValkey,
+  setJetstreamCursor,
+  setScrapedPostsCount,
   type StoredCveRecord,
   type VulnerabilityReport,
 } from '../src/cve-store.js';
+import { createDashboardServer, type DashboardServerInstance } from '../src/dashboard-server.js';
 
 describe('TypeFerry & Valkey Real-Time Integration', () => {
   const TEST_PORT = 3199;

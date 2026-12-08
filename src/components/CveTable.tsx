@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import type { StoredCveRecord, Severity, SortColumn, SortDirection } from '../types.js';
+
+import type { Severity, SortColumn, SortDirection, StoredCveRecord } from '../types.js';
 
 interface CveTableProps {
   cves: StoredCveRecord[];

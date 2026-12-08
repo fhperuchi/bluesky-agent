@@ -1,14 +1,16 @@
-import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { type Valkey } from 'iovalkey';
 import { Server } from 'typeferry/server';
-import { Valkey } from 'iovalkey';
+
 import {
-  DEFAULT_VALKEY_URL,
-  createValkeyClient,
   BLUESKY_POSTS_SCRAPED_KEY,
+  createValkeyClient,
+  DEFAULT_VALKEY_URL,
   getScrapedPostsCount,
-  type StoredCveRecord,
   type Severity,
+  type StoredCveRecord,
 } from './cve-store.js';
 import type { SortColumn, SortDirection } from './types.js';
 

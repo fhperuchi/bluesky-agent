@@ -3,6 +3,7 @@
  */
 
 import { l } from '@atproto/lex';
+
 import * as FeedDefs from './defs.defs.js';
 
 const $nsid = 'app.bsky.feed.getPostThread';
