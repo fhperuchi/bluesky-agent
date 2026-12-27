@@ -5,9 +5,8 @@ metadata:
   labels:
     {{- include "bluesky-agent.labels" . | nindent 4 }}
 spec:
-  # Each pod runs its own Valkey, so more replicas would show different data.
+  # More than one firehose monitor would count every post more than once.
   replicas: 1
-  # Two Valkey servers must never write to the same volume.
   strategy:
     type: Recreate
   selector:
@@ -32,12 +31,31 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
-      containers:
-        - name: bluesky-agent
+      initContainers:
+        - name: wait-for-valkey
           image: {{ include "bluesky-agent.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          # The image runs as root and writes to /app, so it can't use runAsNonRoot
-          # or a read-only root filesystem.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          command: [sh, -c]
+          args:
+            - |
+              until valkey-cli -u "$VALKEY_URL" ping | grep -q PONG; do
+                echo "Waiting for Valkey"
+                sleep 1
+              done
+          env:
+            {{- include "bluesky-agent.valkeyUrlEnv" . | nindent 12 }}
+      # The commands replace the image's entrypoint, which would start a Valkey inside the container.
+      # The image runs as root and the firehose writes to /app, so the containers can't use
+      # runAsNonRoot or a read-only root filesystem.
+      containers:
+        - name: dashboard
+          image: {{ include "bluesky-agent.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [npm, run, dashboard]
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -45,15 +63,7 @@ spec:
           env:
             - name: PORT
               value: '3001'
-            - name: ENABLE_FIREHOSE
-              value: {{ .Values.firehose.enabled | quote }}
-            {{- if .Values.existingSecret }}
-            - name: GEMINI_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.existingSecret }}
-                  key: GEMINI_API_KEY
-            {{- end }}
+            {{- include "bluesky-agent.valkeyUrlEnv" . | nindent 12 }}
             {{- range $name, $value := .Values.env }}
             - name: {{ $name }}
               value: {{ $value | quote }}
@@ -67,7 +77,7 @@ spec:
               port: http
             periodSeconds: 3
             failureThreshold: 40
-          # /api/stats reads from Valkey, so it fails when the database is down.
+          # /api/stats reads from Valkey, so the pod gets no traffic while the database is down.
           readinessProbe:
             httpGet:
               path: /api/stats
@@ -76,24 +86,37 @@ spec:
             timeoutSeconds: 5
           livenessProbe:
             httpGet:
-              path: /api/stats
+              path: /api/health
               port: http
             periodSeconds: 20
             timeoutSeconds: 5
-            failureThreshold: 6
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          volumeMounts:
-            - name: data
-              mountPath: /data
-      volumes:
-        - name: data
-          {{- if .Values.persistence.enabled }}
-          persistentVolumeClaim:
-            claimName: {{ .Values.persistence.existingClaim | default (include "bluesky-agent.fullname" .) }}
-          {{- else }}
-          emptyDir: {}
-          {{- end }}
+        {{- if .Values.firehose.enabled }}
+        - name: firehose
+          image: {{ include "bluesky-agent.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [npm, run, firehose]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          env:
+            {{- include "bluesky-agent.valkeyUrlEnv" . | nindent 12 }}
+            {{- if .Values.existingSecret }}
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: GEMINI_API_KEY
+            {{- end }}
+            {{- range $name, $value := .Values.env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.firehose.resources | nindent 12 }}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

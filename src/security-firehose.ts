@@ -14,6 +14,7 @@ import {
   getJetstreamCursor,
   getScrapedPostsCount,
   incrementScrapedPosts,
+  redactValkeyUrl,
   saveCvesToValkey,
   setJetstreamCursor,
   type VulnerabilityReport,
@@ -204,11 +205,13 @@ export function startFirehoseListener(options: FirehoseOptions = {}): FirehoseCo
     console.log(`     - ${ep}`);
   }
   console.log(`  💾 Detections saved to: ${DETECTIONS_FILE}`);
-  console.log(`  🗄️  CVEs stored in Valkey: ${valkeyUrl}`);
+  console.log(`  🗄️  CVEs stored in Valkey: ${redactValkeyUrl(valkeyUrl)}`);
   console.log('='.repeat(70));
 
   valkey.on('ready', async () => {
-    console.log(`[${new Date().toLocaleTimeString()}] Connected to Valkey (${valkeyUrl}).`);
+    console.log(
+      `[${new Date().toLocaleTimeString()}] Connected to Valkey (${redactValkeyUrl(valkeyUrl)}).`,
+    );
     try {
       const currentCount = await getScrapedPostsCount(valkey);
       if (currentCount > 0 && processedPosts === 0) {

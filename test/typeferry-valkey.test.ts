@@ -13,6 +13,7 @@ import {
   getScrapedPostsCount,
   incrementScrapedPosts,
   JETSTREAM_CURSOR_KEY,
+  redactValkeyUrl,
   saveCvesToValkey,
   setJetstreamCursor,
   setScrapedPostsCount,
@@ -49,6 +50,14 @@ describe('TypeFerry & Valkey Real-Time Integration', () => {
     await client.close();
     await dashboard.close();
     await valkey.quit();
+  });
+
+  it('redactValkeyUrl hides credentials and keeps other URLs unchanged', () => {
+    expect(redactValkeyUrl('valkey://:p@ss@valkey:6379')).toBe('valkey://***@valkey:6379');
+    expect(redactValkeyUrl('rediss://user:secret@valkey:6379/0')).toBe(
+      'rediss://***@valkey:6379/0',
+    );
+    expect(redactValkeyUrl(DEFAULT_VALKEY_URL)).toBe(DEFAULT_VALKEY_URL);
   });
 
   it('createCveEventEnvelope generates a valid TypeFerry wire envelope', () => {

@@ -118,7 +118,7 @@ npm run check
 
 ## Deploy to Kubernetes
 
-The Helm chart in `deploy/bluesky-agent` runs the image from the `Dockerfile`: the security dashboard, the firehose monitor and an embedded Valkey database that keeps its data on a volume. It does not run the mentions bot, because the image doesn't start it.
+The Helm chart in `deploy/bluesky-agent` deploys the security dashboard and the firehose monitor from the `Dockerfile` image, and a separate password-protected Valkey instance that stores their data on a volume. It does not run the mentions bot, because the image doesn't start it.
 
 1. **Build the image**:
 
@@ -157,7 +157,22 @@ The Helm chart in `deploy/bluesky-agent` runs the image from the `Dockerfile`: t
 
 For a remote cluster such as Amazon EKS, push the image to a registry and set `image.repository` and `image.tag`. An Ingress is available with `ingress.enabled=true` and needs an ingress controller. The dashboard has no login, so don't expose it publicly. All settings are in [`values.yaml`](deploy/bluesky-agent/values.yaml).
 
-Uninstalling the chart also deletes its volume and the CVEs stored in it.
+### Storage
+
+By default the chart runs Valkey as its own StatefulSet and generates its password. To use an existing server instead, such as Amazon ElastiCache for Valkey, put its URL in a Secret and turn the bundled one off:
+
+```bash
+kubectl --namespace bluesky-agent create secret generic valkey-url \
+  --from-literal=VALKEY_URL='rediss://default:<password>@<host>:6379'
+helm upgrade --install bluesky-agent deploy/bluesky-agent --namespace bluesky-agent \
+  --set valkey.enabled=false --set externalValkey.existingSecret=valkey-url --wait
+```
+
+Uninstalling the chart keeps the bundled Valkey's volume. To delete the stored CVEs too:
+
+```bash
+kubectl --namespace bluesky-agent delete pvc data-bluesky-agent-valkey-0
+```
 
 ---
 
