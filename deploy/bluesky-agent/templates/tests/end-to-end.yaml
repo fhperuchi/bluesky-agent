@@ -1,0 +1,50 @@
+# Run with `helm test`: checks the page, the API and the database through the Service.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "bluesky-agent.fullname" . }}-test
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test
+      image: {{ include "bluesky-agent.image" . | quote }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      command: [node, --input-type=module, -e]
+      args:
+        - |
+          import assert from 'node:assert/strict';
+          const get = async (path) => {
+            const res = await fetch(process.env.BASE_URL + path);
+            assert.equal(res.status, 200, path + ' returned ' + res.status);
+            return res;
+          };
+          const health = await (await get('/api/health')).json();
+          assert.equal(health.valkey, 'ready');
+          const { cves } = await (await get('/api/cves')).json();
+          assert.ok(Array.isArray(cves));
+          assert.match(await (await get('/')).text(), /<div id="root">/);
+          console.log('Dashboard, API and Valkey are working');
+      env:
+        - name: BASE_URL
+          value: http://{{ include "bluesky-agent.fullname" . }}:{{ .Values.service.port }}

@@ -1,0 +1,10 @@
+Open the dashboard:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "bluesky-agent.fullname" . }} 3001:{{ .Values.service.port }}
+
+Then go to http://localhost:3001
+{{- if .Values.ingress.enabled }}, or to http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.host }} through the ingress{{ end }}
+{{- if and .Values.firehose.enabled (not .Values.existingSecret) }}
+
+No existingSecret is set, so posts are matched by keyword only, without Gemini analysis.
+{{- end }}

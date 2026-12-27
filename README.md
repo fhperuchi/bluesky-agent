@@ -116,6 +116,51 @@ npm run check
 
 ---
 
+## Deploy to Kubernetes
+
+The Helm chart in `deploy/bluesky-agent` runs the image from the `Dockerfile`: the security dashboard, the firehose monitor and an embedded Valkey database that keeps its data on a volume. It does not run the mentions bot, because the image doesn't start it.
+
+1. **Build the image**:
+
+   ```bash
+   docker build -t bluesky-agent:1.0.0 .
+   ```
+
+   A Docker Desktop cluster created with **kubeadm** can use the image right away. One created with **kind** has its own image store, so copy the image into each node listed by `kubectl get nodes`:
+
+   ```bash
+   docker save bluesky-agent:1.0.0 | docker exec -i desktop-control-plane ctr --namespace k8s.io images import -
+   ```
+
+2. **Create a Secret with your Gemini key** (optional; without it, posts are matched by keyword only). This reads the key from your `.env` file:
+
+   ```bash
+   kubectl create namespace bluesky-agent
+   (set -a; . ./.env; printf %s "$GEMINI_API_KEY") |
+     kubectl --namespace bluesky-agent create secret generic bluesky-agent --from-file=GEMINI_API_KEY=/dev/stdin
+   ```
+
+3. **Install the chart.** Leave out `--set existingSecret` if you skipped step 2:
+
+   ```bash
+   helm upgrade --install bluesky-agent deploy/bluesky-agent \
+     --namespace bluesky-agent --create-namespace \
+     --set existingSecret=bluesky-agent --wait
+   ```
+
+4. **Test it and open the dashboard** at <http://localhost:3001>:
+
+   ```bash
+   helm test bluesky-agent --namespace bluesky-agent
+   kubectl --namespace bluesky-agent port-forward service/bluesky-agent 3001:80
+   ```
+
+For a remote cluster such as Amazon EKS, push the image to a registry and set `image.repository` and `image.tag`. An Ingress is available with `ingress.enabled=true` and needs an ingress controller. The dashboard has no login, so don't expose it publicly. All settings are in [`values.yaml`](deploy/bluesky-agent/values.yaml).
+
+Uninstalling the chart also deletes its volume and the CVEs stored in it.
+
+---
+
 ## Project Structure
 
 ```text
@@ -124,6 +169,7 @@ bluesky-agent/
 │   ├── mentions.ts        # Main bot logic (login, makePost, labelAsBot, cronJob)
 │   └── lexicons/          # Generated AT Protocol TypeScript definitions
 ├── lexicons/              # AT Protocol lexicon JSON schemas
+├── deploy/bluesky-agent/  # Helm chart
 ├── .env.example           # Example environment template
 ├── package.json           # Package metadata and scripts
 ├── tsconfig.json          # TypeScript configuration
