@@ -1,0 +1,68 @@
+image:
+  repository: bluesky-agent
+  tag: '' # defaults to the chart's appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Reads public Bluesky posts and saves the CVEs they mention. When false, only the dashboard runs.
+firehose:
+  enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+# Secret in the release namespace with a GEMINI_API_KEY key, used to analyze posts.
+# When empty, the firehose falls back to keyword matching.
+existingSecret: ''
+
+# Extra non-secret environment variables, for example JETSTREAM_ENDPOINTS.
+env: {}
+
+# Bundled Valkey, which stores the detected CVEs. Set enabled to false to use externalValkey instead.
+valkey:
+  enabled: true
+  image: valkey/valkey:8-alpine
+  # When disabled, detected CVEs are lost when the Valkey pod restarts.
+  persistence:
+    enabled: true
+    size: 1Gi
+    storageClassName: '' # defaults to the cluster's default StorageClass
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+# For example Amazon ElastiCache for Valkey.
+externalValkey:
+  # Secret in the release namespace with a VALKEY_URL key, such as valkey://default:password@host:6379,
+  # or rediss://default:password@host:6379 for TLS.
+  existingSecret: ''
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: '' # defaults to the cluster's default IngressClass
+  annotations: {}
+  host: bluesky-agent.localhost
+  tls: []
+
+# Dashboard container.
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

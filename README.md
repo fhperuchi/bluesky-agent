@@ -116,6 +116,66 @@ npm run check
 
 ---
 
+## Deploy to Kubernetes
+
+The Helm chart in `deploy/bluesky-agent` deploys the security dashboard and the firehose monitor from the `Dockerfile` image, and a separate password-protected Valkey instance that stores their data on a volume. It does not run the mentions bot, because the image doesn't start it.
+
+1. **Build the image**:
+
+   ```bash
+   docker build -t bluesky-agent:1.0.0 .
+   ```
+
+   A Docker Desktop cluster created with **kubeadm** can use the image right away. One created with **kind** has its own image store, so copy the image into each node listed by `kubectl get nodes`:
+
+   ```bash
+   docker save bluesky-agent:1.0.0 | docker exec -i desktop-control-plane ctr --namespace k8s.io images import -
+   ```
+
+2. **Create a Secret with your Gemini key** (optional; without it, posts are matched by keyword only). This reads the key from your `.env` file:
+
+   ```bash
+   kubectl create namespace bluesky-agent
+   (set -a; . ./.env; printf %s "$GEMINI_API_KEY") |
+     kubectl --namespace bluesky-agent create secret generic bluesky-agent --from-file=GEMINI_API_KEY=/dev/stdin
+   ```
+
+3. **Install the chart.** Leave out `--set existingSecret` if you skipped step 2:
+
+   ```bash
+   helm upgrade --install bluesky-agent deploy/bluesky-agent \
+     --namespace bluesky-agent --create-namespace \
+     --set existingSecret=bluesky-agent --wait
+   ```
+
+4. **Test it and open the dashboard** at <http://localhost:3001>:
+
+   ```bash
+   helm test bluesky-agent --namespace bluesky-agent
+   kubectl --namespace bluesky-agent port-forward service/bluesky-agent 3001:80
+   ```
+
+For a remote cluster such as Amazon EKS, push the image to a registry and set `image.repository` and `image.tag`. An Ingress is available with `ingress.enabled=true` and needs an ingress controller. The dashboard has no login, so don't expose it publicly. All settings are in [`values.yaml`](deploy/bluesky-agent/values.yaml).
+
+### Storage
+
+By default the chart runs Valkey as its own StatefulSet and generates its password. To use an existing server instead, such as Amazon ElastiCache for Valkey, put its URL in a Secret and turn the bundled one off:
+
+```bash
+kubectl --namespace bluesky-agent create secret generic valkey-url \
+  --from-literal=VALKEY_URL='rediss://default:<password>@<host>:6379'
+helm upgrade --install bluesky-agent deploy/bluesky-agent --namespace bluesky-agent \
+  --set valkey.enabled=false --set externalValkey.existingSecret=valkey-url --wait
+```
+
+Uninstalling the chart keeps the bundled Valkey's volume. To delete the stored CVEs too:
+
+```bash
+kubectl --namespace bluesky-agent delete pvc data-bluesky-agent-valkey-0
+```
+
+---
+
 ## Project Structure
 
 ```text
@@ -124,6 +184,7 @@ bluesky-agent/
 │   ├── mentions.ts        # Main bot logic (login, makePost, labelAsBot, cronJob)
 │   └── lexicons/          # Generated AT Protocol TypeScript definitions
 ├── lexicons/              # AT Protocol lexicon JSON schemas
+├── deploy/bluesky-agent/  # Helm chart
 ├── .env.example           # Example environment template
 ├── package.json           # Package metadata and scripts
 ├── tsconfig.json          # TypeScript configuration

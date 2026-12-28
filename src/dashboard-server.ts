@@ -9,6 +9,7 @@ import {
   createValkeyClient,
   DEFAULT_VALKEY_URL,
   getScrapedPostsCount,
+  redactValkeyUrl,
   type Severity,
   type StoredCveRecord,
 } from './cve-store.js';
@@ -233,7 +234,7 @@ export async function createDashboardServer(options?: {
     console.error('[Dashboard] Valkey error:', err.message);
   });
   valkey.on('ready', () => {
-    console.log('[Dashboard] Connected to Valkey at', valkeyUrl);
+    console.log('[Dashboard] Connected to Valkey at', redactValkeyUrl(valkeyUrl));
   });
 
   const server = new Server({
