@@ -1,6 +1,6 @@
 image:
   repository: bluesky-agent
-  tag: '' # defaults to the chart's appVersion
+  tag: 'fake-error' # defaults to the chart's appVersion
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
