@@ -63,7 +63,7 @@ export function buildJetstreamUrl(baseUrl: string, cursor?: number | null): stri
 }
 
 // Fast regex pattern for common security vulnerability keywords & CVEs
-const CVE_REGEX = /\bCVE-\d{4}-\d{4,7}\b/i;
+const CVE_REGEX = /\bCVE-\d{4}-\d{1,8}\b/i;
 const SECURITY_KEYWORDS_REGEX =
   /\b(cve-\d{4}-\d{4,7}|zero-day|0-day|0day|remote code execution|rce|privilege escalation|buffer overflow|arbitrary code execution|sql injection|sqli|cross-site scripting|xss|auth bypass|authentication bypass|security advisory|security flaw|vulnerability|vulnerabilities|exploit|patched in version|malware campaign|zero click|0-click)\b/i;
 
