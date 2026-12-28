@@ -55,7 +55,7 @@ spec:
         - name: dashboard
           image: {{ include "bluesky-agent.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: [npm, run, dashboard]
+          command: [node, --import, tsx, src/dashboard-server.ts]
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -96,7 +96,7 @@ spec:
         - name: firehose
           image: {{ include "bluesky-agent.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: [npm, run, firehose]
+          command: [node, --import, tsx, src/security-firehose.ts]
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

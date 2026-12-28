@@ -33,7 +33,7 @@ if [ "$ENABLE_FIREHOSE" = "true" ] || [ "$ENABLE_FIREHOSE" = "1" ]; then
   echo "[Entrypoint] Starting Bluesky security firehose monitor with supervisor..."
   (
     while true; do
-      npm run firehose
+      node --import tsx src/security-firehose.ts
       EXIT_CODE=$?
       echo "[Supervisor] Firehose process exited with code $EXIT_CODE. Restarting in 5s..."
       sleep 5
@@ -46,4 +46,4 @@ export PORT="${PORT:-3001}"
 export VALKEY_URL="${VALKEY_URL:-valkey://127.0.0.1:6379}"
 
 echo "[Entrypoint] Starting TypeFerry Dashboard server on port $PORT..."
-exec npm run dashboard
+exec node --import tsx src/dashboard-server.ts
