@@ -53,4 +53,4 @@ spec:
     limits: { memory: 512Mi }
   certificates:
     serverTLSSecret: orders-server
-    serverCASecret: orders-issuer
+    serverCASecret: orders-issuer-ca
