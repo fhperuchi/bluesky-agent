@@ -24,7 +24,7 @@ kind: Issuer
 metadata:
   name: orders-issuer-ca
 spec:
-  ca: { secretName: orders-issuer-ca }
+  ca: { secretName: orders-issuer }
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
