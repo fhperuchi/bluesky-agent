@@ -1,0 +1,56 @@
+# The orders database of the operator-lab namespace and its certificates.
+# Apply with: kubectl apply -n operator-lab -f deploy/operator-lab
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: orders-issuer-ca
+spec:
+  isCA: true
+  commonName: orders-issuer-ca
+  secretName: orders-issuer-ca
+  duration: 2160h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: selfsigned, kind: Issuer, group: cert-manager.io }
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: orders-issuer-ca
+spec:
+  ca: { secretName: orders-issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: orders-server
+spec:
+  secretName: orders-server
+  secretTemplate:
+    labels: { cnpg.io/reload: '' }
+  duration: 1h
+  renewBefore: 55m
+  usages: [server auth]
+  privateKey: { algorithm: ECDSA, size: 256 }
+  dnsNames: [orders-rw, orders-rw.operator-lab.svc, orders-r, orders-ro]
+  issuerRef: { name: orders-issuer-ca, kind: Issuer, group: cert-manager.io }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: orders
+spec:
+  instances: 1
+  storage: { size: 1Gi }
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 512Mi }
+  certificates:
+    serverTLSSecret: orders-server
+    serverCASecret: orders-issuer-ca
