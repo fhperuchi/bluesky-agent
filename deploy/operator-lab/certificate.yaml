@@ -34,8 +34,8 @@ spec:
   secretName: orders-server
   secretTemplate:
     labels: { cnpg.io/reload: '' }
-  duration: 90d
-  renewBefore: 55m
+  duration: 877680h
+  renewBefore: 30d
   usages: [server auth]
   privateKey: { algorithm: ECDSA, size: 256 }
   dnsNames: [orders-rw, orders-rw.operator-lab.svc, orders-r, orders-ro]
