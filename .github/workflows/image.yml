@@ -1,0 +1,29 @@
+name: Image
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Always runs, so that it can be a required check. It only builds when the image can change.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Look for changes to the image
+        id: changes
+        run: |
+          # The checkout is the merge of the pull request, and its first parent is the base branch.
+          if git diff --quiet HEAD^1 HEAD -- Dockerfile .dockerignore docker-entrypoint.sh \
+            package.json package-lock.json scripts/check-image.sh .github/workflows/image.yml; then
+            echo "The image does not change"
+          else
+            echo "image=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build the image and start it as a non-root user
+        if: steps.changes.outputs.image == 'true'
+        run: scripts/check-image.sh
