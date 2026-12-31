@@ -39,8 +39,15 @@ WORKDIR /app
 # Copy the application with its dependencies and built frontend
 COPY --from=build /app ./
 
+# Set group permissions for writable directories so non-root users can write files
+RUN usermod -g 1000 node \
+    && groupadd -g 1000 app \
+    && usermod -aG app node \
+    && chown -R node:app /app \
+    && chmod -R 750 /app
+
 # Prepare persistent data volume directory for Valkey
-RUN mkdir -p /data
+RUN mkdir -p /data && chown -R node:app /data
 
 # Default port (Render, Fly, etc. automatically override via $PORT)
 EXPOSE 3001

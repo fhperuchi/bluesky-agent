@@ -36,6 +36,8 @@ spec:
           image: {{ include "bluesky-agent.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
             allowPrivilegeEscalation: false
             capabilities:
               drop: [ALL]
@@ -49,14 +51,15 @@ spec:
           env:
             {{- include "bluesky-agent.valkeyUrlEnv" . | nindent 12 }}
       # The commands replace the image's entrypoint, which would start a Valkey inside the container.
-      # The image runs as root and the firehose writes to /app, so the containers can't use
-      # runAsNonRoot or a read-only root filesystem.
+      # Security context requires non-root user for compliance even if /app writes are needed.
       containers:
         - name: dashboard
           image: {{ include "bluesky-agent.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: [node, --import, tsx, src/dashboard-server.ts]
           securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
             allowPrivilegeEscalation: false
             capabilities:
               drop: [ALL]
@@ -98,6 +101,8 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: [node, --import, tsx, src/security-firehose.ts]
           securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
             allowPrivilegeEscalation: false
             capabilities:
               drop: [ALL]
