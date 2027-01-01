@@ -165,7 +165,7 @@ For a remote cluster such as Amazon EKS, push the image to a registry and set `i
 kubectl apply -f deploy/argocd/application.yaml
 ```
 
-Sync is manual: check the diff in the Argo CD UI, then press **Sync**. Without the Gemini Secret, remove `existingSecret` from the file.
+Sync is automatic, with pruning and self-heal: Argo CD deploys what is merged into `main` and undoes changes made by hand. Without the Gemini Secret, remove `existingSecret` from the file.
 
 ### Storage
 

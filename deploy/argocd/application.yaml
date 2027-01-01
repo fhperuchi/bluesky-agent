@@ -1,4 +1,4 @@
-# Deploys bluesky-agent with Argo CD from the main branch. Sync is manual: review the diff first.
+# Deploys bluesky-agent with Argo CD from the main branch. Argo CD syncs each change by itself.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -27,6 +27,11 @@ spec:
         - /data
         - /stringData
   syncPolicy:
+    # Sync each change on main, delete what the chart no longer has, and undo changes made by hand.
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - RespectIgnoreDifferences=true
