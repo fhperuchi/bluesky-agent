@@ -1,0 +1,32 @@
+# Deploys bluesky-agent with Argo CD from the main branch. Sync is manual: review the diff first.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bluesky-agent
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/fhperuchi/bluesky-agent.git
+    targetRevision: main
+    path: deploy/bluesky-agent
+    helm:
+      releaseName: bluesky-agent
+      valuesObject:
+        # Secret created by hand, see the README.
+        existingSecret: bluesky-agent
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: bluesky-agent
+  # Argo CD renders the chart without access to the cluster, so the chart makes up a new Valkey
+  # password every time. Keep the one already in the cluster.
+  ignoreDifferences:
+    - kind: Secret
+      name: bluesky-agent-valkey
+      jsonPointers:
+        - /data
+        - /stringData
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true

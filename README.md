@@ -157,6 +157,16 @@ The Helm chart in `deploy/bluesky-agent` deploys the security dashboard and the 
 
 For a remote cluster such as Amazon EKS, push the image to a registry and set `image.repository` and `image.tag`. An Ingress is available with `ingress.enabled=true` and needs an ingress controller. The dashboard has no login, so don't expose it publicly. All settings are in [`values.yaml`](deploy/bluesky-agent/values.yaml).
 
+### Deploy with Argo CD
+
+[`deploy/argocd/application.yaml`](deploy/argocd/application.yaml) has Argo CD deploy the chart from the `main` branch. Build the image and create the `bluesky-agent` Secret first (steps 1 and 2), then:
+
+```bash
+kubectl apply -f deploy/argocd/application.yaml
+```
+
+Sync is manual: check the diff in the Argo CD UI, then press **Sync**. Without the Gemini Secret, remove `existingSecret` from the file.
+
 ### Storage
 
 By default the chart runs Valkey as its own StatefulSet and generates its password. To use an existing server instead, such as Amazon ElastiCache for Valkey, put its URL in a Secret and turn the bundled one off:
